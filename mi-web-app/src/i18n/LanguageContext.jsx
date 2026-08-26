@@ -1,4 +1,9 @@
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+} from "react";
 import { translations } from "./translations";
 
 const LanguageContext = createContext();
@@ -9,9 +14,15 @@ export function LanguageProvider({ children }) {
   });
 
   const changeLanguage = (newLanguage) => {
-    setLanguage(newLanguage);
-    localStorage.setItem("language", newLanguage);
-  };
+  setLanguage(newLanguage);
+  localStorage.setItem("language", newLanguage);
+  document.documentElement.lang = newLanguage;
+
+};
+
+  useEffect(() => {
+  document.documentElement.lang = language;
+}, [language]);
 
   const t = translations[language];
 
