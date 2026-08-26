@@ -5,8 +5,6 @@ import bomba3 from "../../assets/images/portfolio/bomba/03.webp";
 import mecanica from "../../assets/images/portfolio/mecanica/mec.webp";
 import mecanica1 from "../../assets/images/portfolio/mecanica/mec1.webp";
 import mecanica2 from "../../assets/images/portfolio/mecanica/mec2.webp";
-//import revit from "../../assets/images/portfolio/casa-finca-venado.webp";
-//import parametrico from "../../assets/images/portfolio/parametrico.webp";
 import cad from "../../assets/images/portfolio/cad.webp";
 import web from "../../assets/images/portfolio/web.webp";
 
@@ -74,44 +72,6 @@ contribution:[
   ]
 },
 
-/**{
-id:4,
-title:"Modelo BIM",
-category:"BIM",
- cover:revit,
-  images:[
-      revit
-  ],
-software:["Revit"],
-year:"2023",
-
-  role:"Diseño CAD",
-description:"Modelado arquitectónico y coordinación de elementos.",
-contribution:[
-      "Modelado",
-      "Planos"
-  ]
-},
-
-/**{
-id:5,
-title:"Diseño Paramétrico",
-category:"CAD",
- cover:parametrico,
-  images:[
-      parametrico
-  ],
-software:["FreeCAD"],
-year:"2023",
-
-  role:"Diseño CAD",
-description:"Diseño paramétrico de componentes mecánicos.",
-contribution:[
-      "Modelado",
-      "Planos"
-  ]
-},**/
-
 {
 id:4,
 title:"Paginas Web",
@@ -130,24 +90,5 @@ contribution:[
       "Planos"
   ]
 },
-
-/**{
-id:6,
-title:"Horium",
-category:"Software",
- cover:cad,
-  images:[
-      revit
-  ],
-software:["Flutter"],
-year:"2023",
-
-  role:"Diseño CAD",
-description:"Aplicación móvil para gestión de nómina y jornadas laborales.",
-contribution:[
-      "Modelado",
-      "Planos"
-  ]
-}**/
 
 ];

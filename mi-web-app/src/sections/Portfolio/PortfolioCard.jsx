@@ -1,34 +1,39 @@
 import { useEffect, useState } from "react";
 import { FiArrowUpRight } from "react-icons/fi";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 function PortfolioCard({ project }) {
+  const { t } = useLanguage();
+
   const [hover, setHover] = useState(false);
   const [currentImage, setCurrentImage] = useState(0);
 
-useEffect(() => {
+  const translation = t.portfolio.projects[project.id];
 
-  if (!hover) {
-    setCurrentImage(0);
-    return;
-  }
+  useEffect(() => {
 
-  if (!project.images || project.images.length === 0) return;
+    if (!hover) {
+      setCurrentImage(0);
+      return;
+    }
 
-  const interval = setInterval(() => {
+    if (!project.images || project.images.length === 0) return;
 
-    setCurrentImage((prev) =>
-      (prev + 1) % project.images.length
-    );
+    const interval = setInterval(() => {
 
-  }, 900);
+      setCurrentImage((prev) =>
+        (prev + 1) % project.images.length
+      );
 
-  return () => clearInterval(interval);
+    }, 900);
 
-}, [hover, project.images]);
+    return () => clearInterval(interval);
 
- const image = hover
-  ? project.images[currentImage]
-  : project.cover;
+  }, [hover, project.images]);
+
+  const image = hover
+    ? project.images[currentImage]
+    : project.cover;
 
   return (
     <div
@@ -47,13 +52,16 @@ useEffect(() => {
         hover:shadow-[0_20px_60px_rgba(59,130,246,.25)]
       "
     >
-      {/* Imagen */}
+
+      {/* IMAGEN */}
 
       <div className="relative h-64 overflow-hidden bg-slate-800">
+
         {image ? (
+
           <img
             src={image}
-            alt={project.title}
+            alt={translation.title}
             className="
               w-full
               h-full
@@ -63,13 +71,16 @@ useEffect(() => {
               group-hover:scale-105
             "
           />
+
         ) : (
+
           <div className="w-full h-full flex items-center justify-center text-gray-500">
-            Imagen próximamente
+            {t.portfolio.noImage}
           </div>
+
         )}
 
-        {/* Overlay */}
+        {/* OVERLAY */}
 
         <div
           className="
@@ -86,35 +97,38 @@ useEffect(() => {
           "
         />
 
-        {/* Año */}
+        {/* AÑO */}
 
         {project.year && (
           <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-white text-xs">
             {project.year}
           </div>
         )}
+
       </div>
 
-      {/* Contenido */}
+      {/* CONTENIDO */}
 
       <div className="p-6">
 
         <span className="text-blue-400 uppercase tracking-widest text-xs">
-          {project.category}
+          {translation.category}
         </span>
 
         <h3 className="mt-2 text-2xl font-bold transition-colors duration-300 group-hover:text-blue-400">
-          {project.title}
+          {translation.title}
         </h3>
 
         <p className="mt-3 text-gray-400 leading-relaxed">
-          {project.description}
+          {translation.description}
         </p>
 
-        {/* Tecnologías */}
+        {/* SOFTWARE */}
 
         <div className="flex flex-wrap gap-2 mt-5">
+
           {project.software.map((item) => (
+
             <span
               key={item}
               className="
@@ -130,10 +144,12 @@ useEffect(() => {
             >
               {item}
             </span>
+
           ))}
+
         </div>
 
-        {/* Botón */}
+        {/* BOTÓN */}
 
         <button
           className="
@@ -147,11 +163,12 @@ useEffect(() => {
             group-hover:gap-4
           "
         >
-          Ver proyecto
+          {t.portfolio.button}
           <FiArrowUpRight />
         </button>
 
       </div>
+
     </div>
   );
 }

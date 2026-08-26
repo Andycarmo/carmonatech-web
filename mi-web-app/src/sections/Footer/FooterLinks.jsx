@@ -5,7 +5,11 @@ import {
   FiPhone
 } from "react-icons/fi";
 
+import { useLanguage } from "../../i18n/LanguageContext";
+
 function FooterLinks() {
+
+  const { t } = useLanguage();
 
   return (
 
@@ -13,83 +17,81 @@ function FooterLinks() {
 
       <div className="max-w-7xl mx-auto px-8 py-20 grid lg:grid-cols-4 gap-12">
 
+        {/* DESCRIPCIÓN */}
+
         <div>
 
           <h3 className="text-2xl font-bold">
-
             CarmonaTech
-
           </h3>
 
           <p className="text-gray-400 mt-5 leading-7">
-
-            Ingeniería Mecánica,
-            Diseño CAD,
-            Desarrollo Web
-            y soluciones tecnológicas.
-
+            {t.footer.description}
           </p>
 
         </div>
 
+
+        {/* NAVEGACIÓN */}
+
         <div>
 
           <h4 className="font-semibold mb-6">
-
-            Navegación
-
+            {t.footer.navigation.title}
           </h4>
 
           <ul className="space-y-3 text-gray-400">
 
-            <li>Inicio</li>
+            <li>{t.footer.navigation.home}</li>
 
-            <li>Lo que hago</li>
+            <li>{t.footer.navigation.services}</li>
 
-            <li>Tecnologías</li>
+            <li>{t.footer.navigation.technologies}</li>
 
-            <li>Experiencia</li>
+            <li>{t.footer.navigation.experience}</li>
 
-            <li>Portafolio</li>
+            <li>{t.footer.navigation.portfolio}</li>
 
-            <li>Contacto</li>
+            <li>{t.footer.navigation.contact}</li>
 
           </ul>
 
         </div>
 
+
+        {/* SERVICIOS */}
+
         <div>
 
           <h4 className="font-semibold mb-6">
-
-            Servicios
-
+            {t.footer.services.title}
           </h4>
 
           <ul className="space-y-3 text-gray-400">
 
-            <li>SolidWorks</li>
+            <li>{t.footer.services.solidworks}</li>
 
-            <li>AutoCAD</li>
+            <li>{t.footer.services.autocad}</li>
 
-            <li>Revit</li>
+            <li>{t.footer.services.revit}</li>
 
-            <li>Git</li>
+            <li>{t.footer.services.git}</li>
 
-            <li>React</li>
+            <li>{t.footer.services.react}</li>
 
-            <li>Flutter</li>
+            <li>{t.footer.services.flutter}</li>
 
           </ul>
 
         </div>
 
+
+        {/* CONTACTO */}
+
         <div>
 
           <h4 className="font-semibold mb-6">
-
-            Contacto
-
+            {t.footer.contact.title}
           </h4>
 
           <div className="space-y-4 text-gray-400">
@@ -98,7 +100,7 @@ function FooterLinks() {
 
               <FiMail />
 
-              ancarmonach@gmail.com.com
+              ancarmonach@gmail.com
 
             </div>
 
@@ -114,14 +116,15 @@ function FooterLinks() {
 
               <FiLinkedin />
 
-            LinkedIn: andres-carmona-industrial
+              {t.footer.contact.linkedin}
+
             </div>
 
             <div className="flex gap-3">
 
               <FiGithub />
 
-              github.com/Andycarmo
+              {t.footer.contact.github}
 
             </div>
 
@@ -134,7 +137,6 @@ function FooterLinks() {
     </section>
 
   );
-
 }
 
 export default FooterLinks;

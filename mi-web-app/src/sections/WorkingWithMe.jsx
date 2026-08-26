@@ -1,89 +1,72 @@
 import {
-FiCheckCircle
+  FiCheckCircle
 } from "react-icons/fi";
 
-const items = [
-"Experiencia en mantenimiento industrial.",
-"Diseño CAD para fabricación y documentación.",
-"Desarrollo de aplicaciones para procesos industriales.",
-"Aprendizaje constante de nuevas tecnologías.",
-"Comunicación clara con equipos y clientes.",
-"Compromiso con entregar soluciones reales."
-];
+import { useLanguage } from "../i18n/LanguageContext";
 
-export default function WorkingWithMe(){
+export default function WorkingWithMe() {
 
-return(
+  const { t } = useLanguage();
 
-<section className="py-24">
+  return (
 
-<div className="max-w-7xl mx-auto px-8">
+    <section className="py-24">
 
-<div className="grid lg:grid-cols-2 gap-24 items-center">
+      <div className="max-w-7xl mx-auto px-8">
 
-<div>
+        <div className="grid lg:grid-cols-2 gap-24 items-center">
 
-<p className="text-blue-400 uppercase tracking-widest mb-4">
-¿Por qué trabajar conmigo?
-</p>
+          <div>
 
-<h2 className="text-5xl font-bold mb-8">
+            <p className="text-blue-400 uppercase tracking-widest mb-4">
+              {t.working.title}
+            </p>
 
-No vendo humo.
+            <h2 className="text-5xl font-bold mb-8">
 
-<br/>
+              {t.working.heading1}
 
-Construyo soluciones.
+              <br />
 
-</h2>
+              {t.working.heading2}
 
-<p className="text-gray-400 leading-8">
+            </h2>
 
-Durante mi experiencia en la industria he trabajado
-resolviendo problemas reales.
+            <p className="text-gray-400 leading-8">
+              {t.working.description}
+            </p>
 
-Mi objetivo no es simplemente diseñar una pieza o escribir
-código, sino comprender el proceso completo para entregar una
-solución útil.
+          </div>
 
-</p>
+          <div className="space-y-6">
 
-</div>
+            {t.working.items.map((item, index) => (
 
-<div className="space-y-6">
+              <div
+                key={index}
+                className="flex items-start gap-4"
+              >
 
-{
+                <FiCheckCircle
+                  className="text-blue-500 mt-1"
+                  size={22}
+                />
 
-items.map((item,index)=>(
+                <p className="text-lg text-gray-300">
+                  {item}
+                </p>
 
-<div
-key={index}
-className="flex items-start gap-4"
->
+              </div>
 
-<FiCheckCircle
-className="text-blue-500 mt-1"
-size={22}
-/>
+            ))}
 
-<p className="text-lg text-gray-300">
-{item}
-</p>
+          </div>
 
-</div>
+        </div>
 
-))
+      </div>
 
-}
+    </section>
 
-</div>
-
-</div>
-
-</div>
-
-</section>
-
-);
-
+  );
 }

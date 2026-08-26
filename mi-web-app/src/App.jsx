@@ -1,5 +1,5 @@
 import Home from "./pages/Home";
-import WhatIDo from "./sections/WhatIDo";
+import Services from "./sections/Services";
 import WorkingWithMe from "./sections/WorkingWithMe";
 import Technologies from "./sections/Technologies";
 import Experience from "./sections/Experience";
@@ -10,7 +10,7 @@ function App() {
   return (
     <>
        <Home />
-       <WhatIDo />
+       <Services />
        <WorkingWithMe />
        <Technologies />
        <Experience />

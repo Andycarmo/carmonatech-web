@@ -1,4 +1,8 @@
+import { useLanguage } from "../../i18n/LanguageContext";
+
 function FooterBottom() {
+
+  const { t } = useLanguage();
 
   return (
 
@@ -7,15 +11,11 @@ function FooterBottom() {
       <div className="max-w-7xl mx-auto px-8 py-8 flex justify-between items-center text-gray-500 text-sm">
 
         <span>
-
-          © 2026 CarmonaTech
-
+          {t.footer.bottom.copyright}
         </span>
 
         <span>
-
-          Diseñado y desarrollado por Andrés Carmona
-
+          {t.footer.bottom.credit}
         </span>
 
       </div>
@@ -23,7 +23,6 @@ function FooterBottom() {
     </section>
 
   );
-
 }
 
 export default FooterBottom;
