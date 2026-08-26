@@ -42,6 +42,7 @@ const Button = ({
                 py-4
                 rounded-2xl
                 font-semibold
+                whitespace-nowrap
                 transition-all
                 duration-300
                 ${styles[variant]}

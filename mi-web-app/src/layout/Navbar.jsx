@@ -46,31 +46,34 @@ function Navbar() {
 export default Navbar;*/
 
 import { motion } from "framer-motion";
-
-const links = [
-  {
-    name: "Inicio",
-    href: "#home",
-  },
-  {
-    name: "Servicios",
-    href: "#services",
-  },
-  {
-    name: "Proyectos",
-    href: "#portfolio",
-  },
-  {
-    name: "Sobre mí",
-    href: "#experience",
-  },
-  {
-    name: "Contacto",
-    href: "#contact",
-  },
-];
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function Navbar() {
+  const { language, changeLanguage, t } = useLanguage();
+
+  const links = [
+    {
+      name: t.nav.home,
+      href: "#home",
+    },
+    {
+      name: t.nav.services,
+      href: "#services",
+    },
+    {
+      name: t.nav.projects,
+      href: "#portfolio",
+    },
+    {
+      name: t.nav.about,
+      href: "#experience",
+    },
+    {
+      name: t.nav.contact,
+      href: "#contact",
+    },
+  ];
+
   return (
     <motion.header
       initial={{ y: -80, opacity: 0 }}
@@ -79,22 +82,22 @@ export default function Navbar() {
       className="fixed top-5 inset-x-0 z-50 flex justify-center px-6"
     >
       <nav
-  className="
-    w-full
-    max-w-7xl
-    flex
-    items-center
-    justify-between
-    px-8
-    py-4
-    rounded-2xl
-    border border-white/10
-    bg-white/[0.06]
-    backdrop-blur-xl
-    shadow-[0_10px_40px_rgba(0,0,0,.25)]
-  "
->
-     {/* LOGO */}
+        className="
+          w-full
+          max-w-7xl
+          flex
+          items-center
+          justify-between
+          px-8
+          py-4
+          rounded-2xl
+          border border-white/10
+          bg-white/[0.06]
+          backdrop-blur-xl
+          shadow-[0_10px_40px_rgba(0,0,0,.25)]
+        "
+      >
+        {/* LOGO */}
 
         <a
           href="#home"
@@ -153,25 +156,95 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* CTA */}
+        {/* RIGHT SIDE */}
 
-        <a
-          href="https://wa.me/+573214649248?text=Hola%20Andrés,%20vi%20tu%20sitio%20web%20y%20me%20gustaría%20hablar%20contigo."
-          target="_blank"
-          rel="noopener noreferrer"
-          className="
-            hidden
-            lg:block
-            px-5
-            py-2.5
-            rounded-xl
-            bg-blue-600
-            hover:bg-blue-500
-            duration-300
-          "
-        >
-          Hablemos
-        </a>
+        <div className="flex items-center gap-4">
+
+          {/* LANGUAGE */}
+
+          <div
+            className="
+              hidden
+              md:flex
+              items-center
+              gap-1
+              rounded-xl
+              border
+              border-white/10
+              bg-white/[0.04]
+              p-1
+            "
+          >
+            <button
+              onClick={() => changeLanguage("es")}
+              className={`
+                flex
+                items-center
+                gap-1.5
+                px-2.5
+                py-1.5
+                rounded-lg
+                text-sm
+                duration-300
+                ${
+                  language === "es"
+                    ? "bg-blue-500/20 text-blue-400"
+                    : "text-gray-400 hover:text-white"
+                }
+              `}
+            >
+              🇨🇴
+              <span>ES</span>
+            </button>
+
+            <button
+              onClick={() => changeLanguage("en")}
+              className={`
+                flex
+                items-center
+                gap-1.5
+                px-2.5
+                py-1.5
+                rounded-lg
+                text-sm
+                duration-300
+                ${
+                  language === "en"
+                    ? "bg-blue-500/20 text-blue-400"
+                    : "text-gray-400 hover:text-white"
+                }
+              `}
+            >
+              🇺🇸
+              <span>EN</span>
+            </button>
+          </div>
+
+          {/* CTA */}
+
+          <a
+            href="https://wa.me/+573214649248?text=Hola%20Andrés,%20vi%20tu%20sitio%20web%20y%20me%20gustaría%20hablar%20contigo."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="
+                hidden
+                lg:flex
+                items-center
+                justify-center
+                w-32
+                px-5
+                py-2.5
+                rounded-xl
+                bg-blue-600
+                hover:bg-blue-500
+                duration-300
+              "
+            >
+            {t.nav.talk}
+          </a>
+
+        </div>
+
       </nav>
     </motion.header>
   );

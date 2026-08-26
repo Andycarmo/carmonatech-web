@@ -1,40 +1,25 @@
 import Button from "../../ui/Button";
+import { useLanguage } from "../../i18n/LanguageContext";
 
-export default function HeroButtons(){
+export default function HeroButtons() {
+  const { t } = useLanguage();
 
-return(
+  return (
+    <div
+      className="
+        flex
+        gap-5
+        mt-10
+        flex-wrap
+      "
+    >
+      <Button>
+        {t.hero.projects}
+      </Button>
 
-<div
-className="
-
-flex
-
-gap-5
-
-mt-10
-
-flex-wrap
-
-">
-
-<Button>
-
-Ver Proyectos
-
-</Button>
-
-<Button
-
-variant="secondary"
-
->
-
-Hablemos
-
-</Button>
-
-</div>
-
-)
-
+      <Button variant="secondary">
+        {t.hero.talk}
+      </Button>
+    </div>
+  );
 }
