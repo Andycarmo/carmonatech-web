@@ -110,6 +110,8 @@ export default function Hero() {
           2xl:w-[500px]
         "
       >
+        <HeroFloatingObject mobile />
+        
         {/* Blue glow */}
         <div
           className="

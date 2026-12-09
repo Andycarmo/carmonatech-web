@@ -13,13 +13,17 @@ export default function HeroButtons() {
         flex-wrap
       "
     >
-      <Button>
-        {t.hero.projects}
-      </Button>
+      <a href="#portfolio">
+        <Button>
+          {t.hero.projects}
+        </Button>
+      </a>
 
-      <Button variant="secondary">
-        {t.hero.talk}
-      </Button>
+      <a href="#contact">
+        <Button variant="secondary">
+          {t.hero.talk}
+        </Button>
+      </a>
     </div>
   );
 }
