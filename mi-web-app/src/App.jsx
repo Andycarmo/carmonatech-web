@@ -11,7 +11,7 @@ function App() {
     <>
        <Home />
        <Services />
-       <WorkingWithMe />
+       {/* <WorkingWithMe /> */}
        <Technologies />
        <Experience />
        <Portfolio />
