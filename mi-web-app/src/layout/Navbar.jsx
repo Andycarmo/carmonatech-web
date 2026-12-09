@@ -251,7 +251,9 @@ export default function Navbar() {
 }*/
 
 
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FiMenu, FiX } from "react-icons/fi";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -259,27 +261,45 @@ import { useLanguage } from "../i18n/LanguageContext";
 export default function Navbar() {
   const { language, changeLanguage, t } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const location = useLocation();
+
+  // Navegación automática hacia las secciones de Inicio
+  useEffect(() => {
+    if (location.pathname === "/" && location.hash) {
+      const sectionId = location.hash.substring(1);
+
+      window.requestAnimationFrame(() => {
+        document.getElementById(sectionId)?.scrollIntoView({
+          behavior: "smooth",
+        });
+      });
+    }
+  }, [location.pathname, location.hash]);
 
   const links = [
     {
       name: t.nav.home,
-      href: "#home",
+      href: "/#home",
     },
     {
       name: t.nav.services,
-      href: "#services",
+      href: "/#services",
     },
     {
       name: t.nav.projects,
-      href: "#portfolio",
+      href: "/#portfolio",
+    },
+    {
+      name: t.nav.resources,
+      href: "/resources",
     },
     {
       name: t.nav.about,
-      href: "#experience",
+      href: "/#experience",
     },
     {
       name: t.nav.contact,
-      href: "#contact",
+      href: "/#contact",
     },
   ];
 
@@ -299,6 +319,8 @@ export default function Navbar() {
         : "text-gray-400 hover:text-white"
     }
   `;
+
+  const closeMenu = () => setIsMenuOpen(false);
 
   return (
     <motion.header
@@ -327,9 +349,9 @@ export default function Navbar() {
       >
         {/* LOGO */}
 
-        <a
-          href="#home"
-          onClick={() => setIsMenuOpen(false)}
+        <Link
+          to="/#home"
+          onClick={closeMenu}
           className="flex items-center gap-3"
         >
           <div
@@ -345,15 +367,15 @@ export default function Navbar() {
           <h1 className="font-bold text-xl tracking-wide text-white">
             Carmona<span className="text-blue-400">Tech</span>
           </h1>
-        </a>
+        </Link>
 
         {/* DESKTOP LINKS */}
 
         <ul className="hidden md:flex items-center gap-10">
           {links.map((link) => (
             <li key={link.href}>
-              <a
-                href={link.href}
+              <Link
+                to={link.href}
                 className="
                   text-gray-300
                   hover:text-white
@@ -371,7 +393,7 @@ export default function Navbar() {
                 "
               >
                 {link.name}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
@@ -452,11 +474,7 @@ export default function Navbar() {
               duration-300
             "
           >
-            {isMenuOpen ? (
-              <FiX size={25} />
-            ) : (
-              <FiMenu size={25} />
-            )}
+            {isMenuOpen ? <FiX size={25} /> : <FiMenu size={25} />}
           </button>
         </div>
 
@@ -488,9 +506,9 @@ export default function Navbar() {
             <ul className="flex flex-col gap-2">
               {links.map((link) => (
                 <li key={link.href}>
-                  <a
-                    href={link.href}
-                    onClick={() => setIsMenuOpen(false)}
+                  <Link
+                    to={link.href}
+                    onClick={closeMenu}
                     className="
                       block
                       rounded-xl
@@ -503,7 +521,7 @@ export default function Navbar() {
                     "
                   >
                     {link.name}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -542,7 +560,7 @@ export default function Navbar() {
               href="https://wa.me/+573214649248?text=Hola%20Andrés,%20vi%20tu%20sitio%20web%20y%20me%20gustaría%20hablar%20contigo."
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => setIsMenuOpen(false)}
+              onClick={closeMenu}
               className="
                 mt-5
                 flex
