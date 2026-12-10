@@ -103,12 +103,12 @@ export const resources = [
     // Se completarán cuando subamos los archivos reales.
     files: [
       { format: "SLDPRT",
-        path: "solidworks/parts/ring_3dm1-17.sldprt",},
+        path: "solidworks/parts/ring_3dm1-17.SLDPRT",},
       { format: "STEP", path: "" },
     ],
 
     // Paquete ZIP opcional.
-    zip: "",
+    zip: "solidworks/packages/ring_3dm1-17.zip",
 
     featured: true,
   },

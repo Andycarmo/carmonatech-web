@@ -1,7 +1,7 @@
-
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { supabase } from "../lib/supabase";
 import {
   categories,
   resources,
@@ -23,8 +23,10 @@ import {
 import { useLanguage } from "../i18n/LanguageContext";
 
 
+
 function ResourceCard({ resource, language }) {
   const isEnglish = language === "en";
+  const [downloading, setDownloading] = useState("");
 
   const title = isEnglish ? resource.title : resource.titleEs;
   const description = isEnglish
@@ -37,11 +39,42 @@ function ResourceCard({ resource, language }) {
 
   const CategoryIcon = category?.icon || FiBox;
 
-  const availableFiles = resource.files.filter(
-    (file) => file.url
-  );
-
+  const availableFiles = resource.files.filter((file) => file.path);
   const hasZip = Boolean(resource.zip);
+
+  const handleDownload = async (path) => {
+    try {
+      setDownloading(path);
+
+      const { data, error } = await supabase.storage
+        .from("resources")
+        .download(path);
+
+      if (error) throw error;
+
+      const url = window.URL.createObjectURL(data);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = path.split("/").pop();
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error descargando archivo:", error);
+
+      alert(
+        isEnglish
+          ? "The file could not be downloaded. Please try again."
+          : "No fue posible descargar el archivo. Inténtalo nuevamente."
+      );
+    } finally {
+      setDownloading("");
+    }
+  };
 
   return (
     <motion.article
@@ -51,13 +84,9 @@ function ResourceCard({ resource, language }) {
       exit={{ opacity: 0, y: 20 }}
       transition={{ duration: 0.3 }}
       className="
-        group
-        overflow-hidden
-        rounded-2xl
-        border border-white/10
-        bg-white/[0.035]
-        hover:bg-white/[0.06]
-        hover:border-blue-500/40
+        group overflow-hidden rounded-2xl
+        border border-white/10 bg-white/[0.035]
+        hover:bg-white/[0.06] hover:border-blue-500/40
         duration-300
       "
     >
@@ -66,14 +95,7 @@ function ResourceCard({ resource, language }) {
           src={resource.image}
           alt={title}
           loading="lazy"
-          className="
-            w-full
-            h-full
-            object-cover
-            transition-transform
-            duration-700
-            group-hover:scale-105
-          "
+          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
         />
 
         <div className="absolute inset-0 bg-gradient-to-t from-[#050816] via-transparent to-black/10" />
@@ -105,16 +127,7 @@ function ResourceCard({ resource, language }) {
           {resource.formats.map((format) => (
             <span
               key={format}
-              className="
-                px-2.5
-                py-1
-                rounded-md
-                bg-blue-500/10
-                border border-blue-500/20
-                text-blue-300
-                text-[11px]
-                font-medium
-              "
+              className="px-2.5 py-1 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[11px] font-medium"
             >
               {format}
             </span>
@@ -128,68 +141,44 @@ function ResourceCard({ resource, language }) {
 
         <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
           {availableFiles.map((file) => (
-            <a
+            <button
               key={file.format}
-              href={file.url}
-              download
-              className="
-                flex
-                items-center
-                justify-between
-                text-sm
-                text-gray-300
-                hover:text-blue-400
-                duration-300
-              "
+              type="button"
+              onClick={() => handleDownload(file.path)}
+              disabled={Boolean(downloading)}
+              className="flex items-center justify-between w-full text-sm text-gray-300 hover:text-blue-400 disabled:opacity-50 duration-300"
             >
               <span>
-                {isEnglish ? "Download" : "Descargar"} {file.format}
+                {downloading === file.path
+                  ? isEnglish
+                    ? "Downloading..."
+                    : "Descargando..."
+                  : `${isEnglish ? "Download" : "Descargar"} ${file.format}`}
               </span>
               <FiDownload size={16} />
-            </a>
+            </button>
           ))}
 
           {hasZip && (
-            <a
-              href={resource.zip}
-              download
-              className="
-                flex
-                items-center
-                justify-center
-                gap-2
-                w-full
-                rounded-xl
-                bg-blue-600
-                hover:bg-blue-500
-                py-3
-                text-sm
-                font-medium
-                text-white
-                duration-300
-              "
+            <button
+              type="button"
+              onClick={() => handleDownload(resource.zip)}
+              disabled={Boolean(downloading)}
+              className="flex items-center justify-center gap-2 w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-3 text-sm font-medium text-white disabled:opacity-50 duration-300"
             >
               <FiPackage size={17} />
-              {isEnglish ? "Download full package" : "Descargar paquete ZIP"}
-            </a>
+              {downloading === resource.zip
+                ? isEnglish
+                  ? "Downloading..."
+                  : "Descargando..."
+                : isEnglish
+                  ? "Download full package"
+                  : "Descargar paquete ZIP"}
+            </button>
           )}
 
           {!availableFiles.length && !hasZip && (
-            <div
-              className="
-                flex
-                items-center
-                justify-center
-                gap-2
-                w-full
-                rounded-xl
-                bg-white/[0.05]
-                border border-white/10
-                py-3
-                text-sm
-                text-gray-500
-              "
-            >
+            <div className="flex items-center justify-center gap-2 w-full rounded-xl bg-white/[0.05] border border-white/10 py-3 text-sm text-gray-500">
               <FiDownload size={16} />
               {isEnglish ? "Coming soon" : "Próximamente"}
             </div>
@@ -199,6 +188,7 @@ function ResourceCard({ resource, language }) {
     </motion.article>
   );
 }
+
 
 export default function Resources() {
   const { language } = useLanguage();
