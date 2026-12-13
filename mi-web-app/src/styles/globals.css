@@ -33,3 +33,105 @@ img{
   max-width:100%;
   display:block;
 }
+
+/* COMPANIES CAROUSEL */
+
+.companies-marquee {
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 10%,
+    black 90%,
+    transparent
+  );
+}
+
+.companies-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: companies-scroll 24s linear infinite;
+}
+
+.companies-marquee:hover .companies-track {
+  animation-play-state: paused;
+}
+
+.company-item {
+  width: 210px;
+  height: 90px;
+  margin: 0 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+}
+
+.company-logo {
+  max-width: 150px;
+  max-height: 55px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+
+  filter: grayscale(100%);
+  opacity: 0.55;
+
+  transition: all 0.4s ease;
+}
+
+.company-item:hover .company-logo {
+  filter: grayscale(0%);
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.company-name {
+  color: #94a3b8;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: color 0.3s ease;
+}
+
+.company-item:hover .company-name {
+  color: #60a5fa;
+}
+
+@keyframes companies-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 640px) {
+  .company-item {
+    width: 150px;
+    margin: 0 12px;
+  }
+
+  .company-logo {
+    max-width: 120px;
+    max-height: 45px;
+  }
+
+  .companies-track {
+    animation-duration: 18s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companies-track {
+    animation: none;
+  }
+}
