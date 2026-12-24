@@ -662,7 +662,7 @@ export default function Resources() {
       </section>
 
       {/* CATEGORIES */}
-
+{/*
       <section className="max-w-7xl mx-auto px-6 sm:px-8 mt-24">
         <div className="flex items-end justify-between gap-4 mb-8">
           <div>
@@ -749,7 +749,7 @@ export default function Resources() {
           })}
         </div>
       </section>
-
+*/}
       {/* RESOURCE LIBRARY */}
 
       <section

@@ -1,10 +1,18 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import { AdminAuthProvider } from "./admin/AdminAuthContext";
+import ProtectedAdminRoute from "./admin/ProtectedAdminRoute";
+
 import MainLayout from "./layout/MainLayout";
+import AdminLayout from "./layout/AdminLayout";
+
 import Home from "./pages/Home";
 import Resources from "./pages/Resources";
+
+import AdminLogin from "./pages/admin/AdminLogin";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+
 import Services from "./sections/Services";
-import WorkingWithMe from "./sections/WorkingWithMe";
 import Technologies from "./sections/Technologies";
 import Experience from "./sections/Experience";
 import Portfolio from "./sections/Portfolio/Portfolio";
@@ -15,7 +23,6 @@ function HomePage() {
     <>
        <Home />
        <Services />
-       {/* <WorkingWithMe /> */}
        <Technologies />
        <Experience />
        <Portfolio />
@@ -26,14 +33,33 @@ function HomePage() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/resources" element={<Resources />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AdminAuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Sitio público */}
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/resources" element={<Resources />} />
+          </Route>
+
+          {/* Acceso administrativo */}
+          <Route
+            path="/admin/login"
+            element={<AdminLogin />}
+          />
+
+          {/* Rutas protegidas */}
+          <Route element={<ProtectedAdminRoute />}>
+            <Route element={<AdminLayout />}>
+              <Route
+                path="/admin"
+                element={<AdminDashboard />}
+              />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AdminAuthProvider>
   );
 }
 
