@@ -18,20 +18,24 @@ import {
   FiPackage,
   FiGrid,
   FiSliders,
+  FiLoader,
 } from "react-icons/fi";
 
 import { useLanguage } from "../i18n/LanguageContext";
 
 
-
+/*
 function ResourceCard({ resource, language }) {
   const isEnglish = language === "en";
   const [downloading, setDownloading] = useState("");
 
-  const title = isEnglish ? resource.title : resource.titleEs;
+  const title = isEnglish
+    ? resource.title
+    : resource.titleEs || resource.title;
+
   const description = isEnglish
     ? resource.description
-    : resource.descriptionEs;
+    : resource.descriptionEs || resource.description;
 
   const category = categories.find(
     (item) => item.id === resource.category
@@ -39,11 +43,15 @@ function ResourceCard({ resource, language }) {
 
   const CategoryIcon = category?.icon || FiBox;
 
-  const availableFiles = resource.files.filter((file) => file.path);
+  const availableFiles = (resource.files || []).filter(
+  (file) => file.path
+); 
+
+const formats = resource.formats || [];
   const hasZip = Boolean(resource.zip);
 
   const handleDownload = async (path) => {
-    try {
+    try { 
       setDownloading(path);
 
       const { data, error } = await supabase.storage
@@ -188,6 +196,336 @@ function ResourceCard({ resource, language }) {
     </motion.article>
   );
 }
+*/
+
+
+function ResourceCard({ resource, language }) {
+  const isEnglish = language === "en";
+  const [downloading, setDownloading] = useState("");
+
+  const title = isEnglish
+    ? resource.title
+    : resource.titleEs || resource.title;
+
+  const description = isEnglish
+    ? resource.description
+    : resource.descriptionEs || resource.description;
+
+  const category = categories.find(
+    (item) => item.id === resource.category
+  );
+
+  const CategoryIcon = category?.icon || FiBox;
+
+  const availableFiles = (resource.files || []).filter(
+  (file) => file.path && file.format.toUpperCase() !== "PDF"
+);
+
+const pdfFile = (resource.files || []).find(
+  (file) => file.format.toUpperCase() === "PDF" && file.path
+);
+
+  const formats = resource.formats || [];
+  const hasZip = Boolean(resource.zip);
+
+  const handleDownload = async (path) => {
+    try {
+      setDownloading(path);
+
+      const { data, error } = await supabase.storage
+        .from("resources")
+        .download(path);
+
+      if (error) throw error;
+
+      const url = window.URL.createObjectURL(data);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = path.split("/").pop();
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error descargando archivo:", error);
+
+      alert(
+        isEnglish
+          ? "The file could not be downloaded. Please try again."
+          : "No fue posible descargar el archivo. Inténtalo nuevamente."
+      );
+    } finally {
+      setDownloading("");
+    }
+  };
+
+  return (
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 15 }}
+      transition={{ duration: 0.3 }}
+      className="
+        group
+        overflow-hidden
+        rounded-xl
+        border border-white/10
+        bg-white/[0.035]
+        hover:bg-white/[0.055]
+        hover:border-blue-500/40
+        transition-all duration-300
+      "
+    >
+      {/* IMAGE */}
+
+      <div className="relative aspect-[16/9] overflow-hidden bg-white/5">
+
+        <img
+          src={resource.image}
+          alt={title}
+          loading="lazy"
+          className="
+            w-full
+            h-full
+            object-cover
+            transition-transform
+            duration-500
+            group-hover:scale-105
+          "
+        />
+
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050816]/80 via-transparent to-transparent" />
+
+        {resource.featured && (
+          <span className="
+            absolute top-3 left-3
+            px-2.5 py-1
+            rounded-full
+            bg-blue-600
+            text-white
+            text-[10px]
+            font-medium
+          ">
+            {isEnglish ? "Featured" : "Destacado"}
+          </span>
+        )}
+
+
+        <div className="absolute bottom-2 left-2 flex items-center gap-2">
+
+          {["solidworks", "revit", "apps"].includes(resource.category) ? (
+            <img
+              src={
+                resource.category === "solidworks"
+                  ? "/images/logos/solidworks.png"
+                  : resource.category === "revit"
+                  ? "/images/logos/revit.png"
+                  : "/images/logos/android.png"
+              }
+              alt={category?.title[language] || "Software"}
+              className="
+                h-12
+                w-auto
+                max-w-[120px]
+                object-contain
+                drop-shadow-lg
+              "
+            />
+          ) : (
+            <>
+              <CategoryIcon size={14} className="text-white" />
+              <span className="text-xs font-medium text-white">
+                {category?.title[language]}
+              </span>
+            </>
+          )}
+
+        </div>
+
+
+
+
+      </div>
+
+      {/* CONTENT */}
+
+      <div className="p-4">
+
+        {/* TITLE */}
+
+        <h3 className="
+          text-base
+          font-semibold
+          text-white
+          leading-snug
+          line-clamp-1
+        ">
+          {title}
+        </h3>
+
+        {/* DESCRIPTION */}
+
+        <p className="
+          text-xs
+          text-gray-400
+          leading-relaxed
+          mt-2
+          line-clamp-2
+          min-h-[2.5rem]
+        ">
+          {description}
+        </p>
+
+        {/* FORMATS */}
+
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          {formats.map((format) => (
+            <span
+              key={format}
+              className="
+                px-2 py-1
+                rounded-md
+                bg-blue-500/10
+                border border-blue-500/20
+                text-blue-300
+                text-[10px]
+                font-medium
+              "
+            >
+              {format}
+            </span>
+          ))}
+        </div>
+
+        {/* DETAILS */}
+
+        <div className="flex items-center justify-between mt-4 text-[11px] text-gray-500">
+          <span>{resource.software}</span>
+
+          <div className="flex items-center gap-3">
+            {pdfFile && (
+              <button
+                type="button"
+                onClick={() => handleDownload(pdfFile.path)}
+                disabled={Boolean(downloading)}
+                className="
+                  flex items-center gap-1
+                  text-gray-400
+                  hover:text-red-400
+                  transition-colors
+                  disabled:opacity-50
+                "
+                title={
+                  isEnglish
+                    ? "Download technical manual"
+                    : "Descargar manual técnico"
+                }
+              >
+                <FiFileText size={12} />
+                <span>PDF Manual</span>
+              </button>
+            )}
+
+            <span>{resource.size}</span>
+          </div>
+        </div>
+
+        
+          {/* DOWNLOADS */}
+
+          <div className="mt-4 pt-3 border-t border-white/10 space-y-2">
+
+            {availableFiles.map((file) => {
+              const isPDF = file.format.toUpperCase() === "PDF";
+              const isDownloading = downloading === file.path;
+
+              return (
+                <button
+                  key={file.format}
+                  type="button"
+                  onClick={() => handleDownload(file.path)}
+                  disabled={Boolean(downloading)}
+                  className={`
+                    w-full
+                    flex items-center justify-between
+                    gap-3
+                    px-3 py-2.5
+                    rounded-lg
+                    border
+                    text-xs font-medium
+                    transition-all duration-300
+                    disabled:opacity-50
+                    disabled:cursor-not-allowed
+                    ${
+                      isPDF
+                        ? "bg-red-600/10 border-red-500/30 text-red-400 hover:bg-red-600 hover:text-white hover:border-red-500"
+                        : "bg-blue-600/10 border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white hover:border-blue-500"
+                    }
+                  `}
+                >
+                  <span className="flex items-center gap-2">
+                    {isPDF ? (
+                      <FiFileText size={16} />
+                    ) : (
+                      <FiBox size={16} />
+                    )}
+
+                    {isDownloading
+                      ? (isEnglish ? "Downloading..." : "Descargando...")
+                      : isPDF
+                        ? (isEnglish ? "Download technical PDF" : "Descargar ficha técnica PDF")
+                        : (isEnglish ? "Download Revit family" : "Descargar familia Revit")}
+                  </span>
+
+                  {isDownloading ? (
+                    <FiLoader size={15} className="animate-spin" />
+                  ) : (
+                    <FiDownload size={15} />
+                  )}
+                </button>
+              );
+            })}
+
+            {hasZip && (
+
+          <button
+            type="button"
+            onClick={() => handleDownload(resource.zip)}
+            disabled={Boolean(downloading)}
+            className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-blue-600/10 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white hover:border-blue-500 disabled:opacity-50 text-xs font-medium transition-all duration-300"
+          >
+            <span className="flex items-center gap-2">
+              <FiPackage size={15} />
+              {downloading === resource.zip
+                ? (isEnglish ? "Downloading..." : "Descargando...")
+                : (isEnglish ? "Download ZIP package" : "Descargar paquete ZIP")}
+            </span>
+            {downloading === resource.zip ? (
+              <FiLoader size={15} className="animate-spin shrink-0" />
+            ) : (
+              <FiDownload size={15} className="shrink-0" />
+            )}
+          </button>
+
+            )}
+
+            {!availableFiles.length && !hasZip && (
+              <div className="w-full flex items-center justify-center gap-2 rounded-lg bg-white/[0.04] border border-white/10 py-2.5 text-xs text-gray-500">
+                <FiDownload size={14} />
+                {isEnglish ? "Coming soon" : "Próximamente"}
+              </div>
+            )}
+
+          </div>
+
+      </div>
+    </motion.article>
+  );
+}
 
 
 export default function Resources() {
@@ -204,13 +542,19 @@ export default function Resources() {
         activeCategory === "all" ||
         resource.category === activeCategory;
 
-      const title = isEnglish
-        ? resource.title
-        : resource.titleEs;
+      const title = (
+        (isEnglish ? resource.title : resource.titleEs) ||
+        resource.title ||
+        resource.titleEs ||
+        ""
+      );
 
-      const description = isEnglish
-        ? resource.description
-        : resource.descriptionEs;
+      const description = (
+        (isEnglish ? resource.description : resource.descriptionEs) ||
+        resource.description ||
+        resource.descriptionEs ||
+        ""
+      );
 
       const searchText = search.toLowerCase();
 
