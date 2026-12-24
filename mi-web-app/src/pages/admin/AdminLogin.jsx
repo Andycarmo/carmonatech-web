@@ -1,8 +1,15 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiLock, FiMail, FiArrowRight } from "react-icons/fi";
+import {
+  FiLock,
+  FiMail,
+  FiArrowRight,
+  FiKey,
+} from "react-icons/fi";
+
 import { useAdminAuth } from "../../admin/AdminAuthContext";
+import { supabase } from "../../lib/supabase";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -11,12 +18,15 @@ export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
+    setSuccess("");
     setLoading(true);
 
     try {
@@ -26,6 +36,39 @@ export default function AdminLogin() {
       setError(err.message || "No fue posible iniciar sesión.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasswordRecovery = async () => {
+    setError("");
+    setSuccess("");
+
+    if (!email.trim()) {
+      setError("Ingresa tu correo electrónico para recuperar la contraseña.");
+      return;
+    }
+
+    setRecovering(true);
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: `${window.location.origin}/admin/update-password`,
+        }
+      );
+
+      if (error) throw error;
+
+      setSuccess(
+        "Si el correo corresponde a una cuenta registrada, recibirás un enlace para cambiar tu contraseña. Revisa también Spam."
+      );
+    } catch (err) {
+      setError(
+        err.message || "No fue posible enviar el correo de recuperación."
+      );
+    } finally {
+      setRecovering(false);
     }
   };
 
@@ -75,7 +118,7 @@ export default function AdminLogin() {
             Contraseña
           </label>
 
-          <div className="relative mb-5">
+          <div className="relative mb-2">
             <FiLock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
 
             <input
@@ -88,15 +131,35 @@ export default function AdminLogin() {
             />
           </div>
 
+          <div className="flex justify-end mb-5">
+            <button
+              type="button"
+              onClick={handlePasswordRecovery}
+              disabled={recovering}
+              className="flex items-center gap-2 text-xs text-blue-400 hover:text-blue-300 transition disabled:opacity-50"
+            >
+              <FiKey size={13} />
+              {recovering
+                ? "Enviando..."
+                : "¿Olvidaste tu contraseña?"}
+            </button>
+          </div>
+
           {error && (
             <p className="text-red-400 text-sm mb-4">
               {error}
             </p>
           )}
 
+          {success && (
+            <p className="text-green-400 text-sm mb-4">
+              {success}
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || recovering}
             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-xl py-3 text-sm font-medium transition"
           >
             {loading ? "Verificando..." : "Acceder"}

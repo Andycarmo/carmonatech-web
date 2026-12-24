@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AdminAuthProvider } from "./admin/AdminAuthContext";
 import ProtectedAdminRoute from "./admin/ProtectedAdminRoute";
 
+import AdminUpdatePassword from "./pages/admin/AdminUpdatePassword";
+
 import MainLayout from "./layout/MainLayout";
 import AdminLayout from "./layout/AdminLayout";
 
@@ -46,6 +48,12 @@ function App() {
           <Route
             path="/admin/login"
             element={<AdminLogin />}
+          />
+
+          {/* Actualización de contraseña */}
+          <Route
+            path="/admin/update-password"
+            element={<AdminUpdatePassword />}
           />
 
           {/* Rutas protegidas */}
