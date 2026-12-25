@@ -77,6 +77,7 @@ export default function AdminResourceForm() {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const [categories, setCategories] = useState([]);
+  const [subcategories, setSubcategories] = useState([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -88,6 +89,7 @@ export default function AdminResourceForm() {
     description: "",
     description_es: "",
     category_id: "",
+    subcategory_id: "",
     software: "",
     featured: false,
     status: "draft",
@@ -109,6 +111,7 @@ export default function AdminResourceForm() {
     description: "",
     description_es: "",
     category_id: "",
+    subcategory_id: "",
     software: "",
     featured: false,
     status: "draft",
@@ -174,6 +177,7 @@ useEffect(() => {
         description: data.description || "",
         description_es: data.description_es || "",
         category_id: data.category_id || "",
+        subcategory_id: data.subcategory_id || "",
         software: data.software || "",
         featured: data.featured || false,
         status: data.status || "draft",
@@ -184,6 +188,7 @@ useEffect(() => {
         description: data.description || "",
         description_es: data.description_es || "",
         category_id: data.category_id || "",
+        subcategory_id: data.subcategory_id || "",
         software: data.software || "",
         featured: data.featured || false,
         status: data.status || "draft",
@@ -228,19 +233,36 @@ useEffect(() => {
 
     useEffect(() => {
       const loadCategories = async () => {
-        const { data, error } = await supabase
-          .from("categories")
-          .select("id, name, name_es, slug")
-          .eq("active", true)
-          .order("sort_order");
+        setLoadingCategories(true);
+        setError("");
 
-        if (error) {
-          setError(error.message);
-        } else {
-          setCategories(data || []);
+        try {
+          const [
+            { data: categoryData, error: categoryError },
+            { data: subcategoryData, error: subcategoryError },
+          ] = await Promise.all([
+            supabase
+              .from("categories")
+              .select("id, name, name_es, slug, active")
+              .order("sort_order"),
+
+            supabase
+              .from("subcategories")
+              .select("id, category_id, name, name_es, slug, active, sort_order")
+              .order("sort_order"),
+          ]);
+
+          if (categoryError) throw categoryError;
+          if (subcategoryError) throw subcategoryError;
+
+          setCategories(categoryData || []);
+          setSubcategories(subcategoryData || []);
+        } catch (err) {
+          console.error("Error cargando categorías y subcategorías:", err);
+          setError(err.message || "No se pudieron cargar las categorías.");
+        } finally {
+          setLoadingCategories(false);
         }
-
-        setLoadingCategories(false);
       };
 
       loadCategories();
@@ -424,6 +446,7 @@ const handleSave = async (event) => {
       description: form.description.trim(),
       description_es: form.description_es.trim(),
       category_id: form.category_id,
+      subcategory_id: form.subcategory_id || null,
       software: form.software.trim(),
       slug,
       featured: form.featured,
@@ -489,6 +512,11 @@ const handleSave = async (event) => {
     );
 
     const categorySlug = category?.slug || "general";
+    const subcategory = subcategories.find(
+      (item) => item.id === form.subcategory_id
+    );
+
+    const subcategorySlug = subcategory?.slug;
 
     const finalFiles = [];
 
@@ -507,8 +535,12 @@ const handleSave = async (event) => {
           sort_order: index,
         });
       } else {
+        const resourceFolder = subcategorySlug
+          ? `${categorySlug}/${subcategorySlug}/${slug}`
+          : `${categorySlug}/${slug}`;
+
         const filePath =
-          `${categorySlug}/${slug}/${Date.now()}-${index}-${safeFileName(file.name)}`;
+          `${resourceFolder}/${Date.now()}-${index}-${safeFileName(file.name)}`;
 
         const { error } = await supabase.storage
           .from("resources")
@@ -747,6 +779,7 @@ const availableFormats = [
               />
             </div>
 
+
             <div>
               <label className="block text-sm text-gray-300 mb-2">
                 Categoría *
@@ -755,7 +788,13 @@ const availableFormats = [
               <select
                 required
                 value={form.category_id}
-                onChange={(e) => updateField("category_id", e.target.value)}
+                onChange={(e) => {
+                  setForm((current) => ({
+                    ...current,
+                    category_id: e.target.value,
+                    subcategory_id: "",
+                  }));
+                }}
                 disabled={loadingCategories}
                 className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500"
               >
@@ -770,6 +809,42 @@ const availableFormats = [
                 ))}
               </select>
             </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Subcategoría
+              </label>
+
+              <select
+                value={form.subcategory_id}
+                onChange={(e) => updateField("subcategory_id", e.target.value)}
+                disabled={!form.category_id || loadingCategories}
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500 disabled:opacity-50"
+              >
+                <option value="">
+                  {!form.category_id
+                    ? "Primero selecciona una categoría"
+                    : "Sin subcategoría"}
+                </option>
+
+                {subcategories
+                  .filter(
+                    (subcategory) =>
+                      subcategory.category_id === form.category_id &&
+                      subcategory.active
+                  )
+                  .map((subcategory) => (
+                    <option key={subcategory.id} value={subcategory.id}>
+                      {subcategory.name_es || subcategory.name}
+                    </option>
+                  ))}
+              </select>
+
+              <p className="text-xs text-gray-500 mt-2">
+                La subcategoría es opcional.
+              </p>
+            </div>
+
 
             <div>
               <label className="block text-sm text-gray-300 mb-2">

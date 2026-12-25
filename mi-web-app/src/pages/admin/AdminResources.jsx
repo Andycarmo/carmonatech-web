@@ -9,6 +9,7 @@ import {
   FiPackage,
   FiEye,
   FiEdit2,
+  FiTrash2
 } from "react-icons/fi";
 
 import { supabase } from "../../lib/supabase";
@@ -21,6 +22,7 @@ export default function AdminResources() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const [deletingId, setDeletingId] = useState(null);
 
   const loadResources = async () => {
     setLoading(true);
@@ -49,6 +51,7 @@ export default function AdminResources() {
             status,
             featured,
             category_id,
+            cover_image,
             created_at,
             updated_at
           `)
@@ -73,6 +76,70 @@ export default function AdminResources() {
   useEffect(() => {
     loadResources();
   }, []);
+
+const handleDeleteResource = async (resource) => {
+  const confirmed = window.confirm(
+    `¿Estás seguro de eliminar "${resource.title}"?\n\n` +
+    "Se eliminarán permanentemente el recurso, su portada y todos sus archivos descargables. Esta acción no se puede deshacer."
+  );
+
+  if (!confirmed) return;
+
+  setDeletingId(resource.id);
+  setError("");
+
+  try {
+    // 1. Obtener los archivos asociados al recurso
+    const { data: resourceFiles, error: filesError } = await supabase
+      .from("resource_files")
+      .select("id, file_path")
+      .eq("resource_id", resource.id);
+
+    if (filesError) throw filesError;
+
+    // 2. Preparar todas las rutas de Storage
+    const storagePaths = [
+      resource.cover_image,
+      ...(resourceFiles || []).map((file) => file.file_path),
+    ].filter(Boolean);
+
+    // 3. Eliminar archivos físicos de Storage
+    if (storagePaths.length > 0) {
+      const { error: storageError } = await supabase.storage
+        .from("resources")
+        .remove(storagePaths);
+
+      if (storageError) {
+        throw new Error(
+          `No se pudieron eliminar los archivos de Storage: ${storageError.message}`
+        );
+      }
+    }
+
+    // 4. Eliminar el registro principal
+    // resource_files se elimina automáticamente por ON DELETE CASCADE
+    const { error: deleteError } = await supabase
+      .from("resources")
+      .delete()
+      .eq("id", resource.id);
+
+    if (deleteError) throw deleteError;
+
+    // 5. Actualizar el listado local
+    setResources((current) =>
+      current.filter((item) => item.id !== resource.id)
+    );
+
+  } catch (err) {
+    console.error("Error eliminando recurso:", err);
+
+    setError(
+      err.message || "No fue posible eliminar el recurso."
+    );
+  } finally {
+    setDeletingId(null);
+  }
+};
 
   const filteredResources = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -237,6 +304,7 @@ export default function AdminResources() {
                   <th className="py-4 px-3 font-medium">Estado</th>
                   <th className="py-4 px-3 font-medium">Fecha</th>
                   <th className="py-4 px-3 font-medium">Destacado</th>
+                  <th className="py-4 px-3 font-medium text-right">Acciones</th>
                 </tr>
               </thead>
 
@@ -301,6 +369,33 @@ export default function AdminResources() {
                           No
                         </span>
                       )}
+                    </td>
+                    <td className="py-4 px-3">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/resources/${resource.id}`)}
+                          disabled={deletingId === resource.id}
+                          className="p-2 rounded-lg text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition"
+                          title="Editar recurso"
+                        >
+                          <FiEdit2 size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteResource(resource)}
+                          disabled={deletingId === resource.id}
+                          className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition disabled:opacity-50"
+                          title="Eliminar recurso"
+                        >
+                          {deletingId === resource.id ? (
+                            <span className="text-xs">...</span>
+                          ) : (
+                            <FiTrash2 size={16} />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

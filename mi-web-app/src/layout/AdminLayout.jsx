@@ -11,6 +11,7 @@ import {
   FiBarChart2,
   FiSettings,
   FiLogOut,
+  FiLayers,
 } from "react-icons/fi";
 
 import { useAdminAuth } from "../admin/AdminAuthContext";
@@ -24,8 +25,9 @@ const navigation = [
   { label: "Mensajes", path: "/admin/messages", icon: FiMessageSquare },
   { label: "Analíticas", path: "/admin/analytics", icon: FiBarChart2 },
   { label: "Configuración", path: "/admin/settings", icon: FiSettings },
+  { label: "Subcategorías", path: "/admin/subcategories", icon: FiLayers,},
 ];
-
+  
 export default function AdminLayout() {
   const { user, logout } = useAdminAuth();
   const navigate = useNavigate();

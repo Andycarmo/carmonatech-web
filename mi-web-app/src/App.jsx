@@ -11,6 +11,7 @@ import AdminUpdatePassword from "./pages/admin/AdminUpdatePassword";
 import MainLayout from "./layout/MainLayout";
 import AdminLayout from "./layout/AdminLayout";
 import AdminCategories from "./pages/admin/AdminCategories";
+import AdminSubcategories from "./pages/admin/AdminSubcategories";
 
 import Home from "./pages/Home";
 import Resources from "./pages/Resources";
@@ -83,7 +84,10 @@ function App() {
                 <Route
                   path="/admin/categories"
                   element={<AdminCategories />}
-
+                />
+                <Route
+                  path="/admin/subcategories"
+                  element={<AdminSubcategories />}
                 />
               </Route>
             </Route>
