@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import { AdminAuthProvider } from "./admin/AdminAuthContext";
 import ProtectedAdminRoute from "./admin/ProtectedAdminRoute";
+import AdminResources from "./pages/admin/AdminResources";
+import AdminResourceForm from "./pages/admin/AdminResourceForm";
 
 import AdminUpdatePassword from "./pages/admin/AdminUpdatePassword";
 
@@ -62,6 +64,18 @@ function App() {
               <Route
                 path="/admin"
                 element={<AdminDashboard />}
+              />
+              <Route
+                path="/admin/resources"
+                element={<AdminResources />}
+              />
+              <Route
+                path="/admin/resources/new"
+                element={<AdminResourceForm />}
+              />
+              <Route
+                path="/admin/resources/:id"
+                element={<AdminResourceForm />}
               />
             </Route>
           </Route>

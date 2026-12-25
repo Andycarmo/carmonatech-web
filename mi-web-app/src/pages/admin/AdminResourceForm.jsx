@@ -1,0 +1,887 @@
+
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  FiArrowLeft,
+  FiUploadCloud,
+  FiImage,
+  FiFile,
+  FiTrash2,
+  FiStar,
+  FiSave,
+  FiGlobe,
+} from "react-icons/fi";
+
+import { supabase } from "../../lib/supabase";
+
+const slugify = (value) =>
+  value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const getExtension = (fileName) =>
+  fileName.split(".").pop()?.toUpperCase() || "FILE";
+
+const safeFileName = (fileName) =>
+  fileName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "-");
+
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_COVER_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_EXTENSIONS = [
+  "RFA", "RVT",
+  "SLDPRT", "SLDASM", "SLDDRW",
+  "STEP", "STP", "STL",
+  "IGES", "IGS",
+  "PDF", "ZIP", "RAR", "7Z",
+  "EXE", "MSI", "APK",
+  "DWG", "DXF",
+  "PNG", "JPG", "JPEG", "WEBP",
+];
+
+const validateFiles = (selectedFiles) => {
+  const validFiles = [];
+  const existingNames = files.map((file) => file.name.toLowerCase());
+  const errors = [];
+
+  selectedFiles.forEach((file) => {
+    const extension = getExtension(file.name);
+
+    if (!ALLOWED_EXTENSIONS.includes(extension)) {
+      errors.push(`${file.name}: formato no permitido.`);
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      errors.push(`${file.name}: supera el límite de 50 MB.`);
+      return;
+    }
+
+    const normalizedName = file.name.toLowerCase();
+
+      if (existingNames.includes(normalizedName)) {
+        errors.push(`${file.name}: este archivo ya fue agregado.`);
+        return;
+      }
+
+      existingNames.push(normalizedName);
+      validFiles.push(file);
+  });
+
+  return { validFiles, errors };
+};
+
+export default function AdminResourceForm() {
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const isEditing = Boolean(id);
+  const [categories, setCategories] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const [form, setForm] = useState({
+    title: "",
+    title_es: "",
+    description: "",
+    description_es: "",
+    category_id: "",
+    software: "",
+    featured: false,
+    status: "draft",
+  });
+
+  const [cover, setCover] = useState(null);
+  const [coverPreview, setCoverPreview] = useState("");
+  const [existingCover, setExistingCover] = useState("");
+  const [files, setFiles] = useState([]);
+  const [deletedFiles, setDeletedFiles] = useState([]);
+  const [primaryIndex, setPrimaryIndex] = useState(0);
+
+useEffect(() => {
+  if (cover) {
+    const previewUrl = URL.createObjectURL(cover);
+
+    setCoverPreview(previewUrl);
+
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }
+
+  if (existingCover) {
+    const { data } = supabase.storage
+      .from("resources")
+      .getPublicUrl(existingCover);
+
+    setCoverPreview(data.publicUrl);
+    console.log("URL pública de portada:", data.publicUrl);
+    return;
+  }
+
+  setCoverPreview("");
+}, [cover, existingCover]);
+
+    const loadResource = async () => {
+      if (!id) return;
+
+      setLoadingCategories(true);
+
+      const { data, error } = await supabase
+        .from("resources")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (error) {
+        setError("No se pudo cargar el recurso: " + error.message);
+        setLoadingCategories(false);
+        return;
+      }
+
+      setForm({
+        title: data.title || "",
+        title_es: data.title_es || "",
+        description: data.description || "",
+        description_es: data.description_es || "",
+        category_id: data.category_id || "",
+        software: data.software || "",
+        featured: data.featured || false,
+        status: data.status || "draft",
+      });
+
+      setExistingCover(data.cover_image || "");
+      console.log("Portada recuperada de Supabase:", data.cover_image);
+
+      const { data: existingFiles, error: filesError } = await supabase
+        .from("resource_files")
+        .select("*")
+        .eq("resource_id", id)
+        .order("sort_order", { ascending: true });
+
+      if (filesError) {
+        setError("No se pudieron cargar los archivos: " + filesError.message);
+        return;
+      }
+
+      setFiles(existingFiles || []);
+      setDeletedFiles([]);
+
+      const mainFileIndex = (existingFiles || []).findIndex(
+        (file) => file.is_primary
+      );
+
+      setPrimaryIndex(mainFileIndex >= 0 ? mainFileIndex : 0);
+
+      setLoadingCategories(false);
+    };
+
+    useEffect(() => {
+      const loadCategories = async () => {
+        const { data, error } = await supabase
+          .from("categories")
+          .select("id, name, name_es")
+          .eq("active", true)
+          .order("sort_order");
+
+        if (error) {
+          setError(error.message);
+        } else {
+          setCategories(data || []);
+        }
+
+        setLoadingCategories(false);
+      };
+
+      loadCategories();
+
+      if (id) {
+        loadResource();
+      }
+    }, [id]);
+
+  const updateField = (field, value) => {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+    const handleFiles = (event) => {
+      const selected = Array.from(event.target.files || []);
+
+      const validFiles = [];
+      const errors = [];
+
+      const existingNames = files.map((file) =>
+        (file.name || file.file_name).toLowerCase()
+      );
+
+      selected.forEach((file) => {
+        const extension = getExtension(file.name);
+        const normalizedName = file.name.toLowerCase();
+
+        if (!ALLOWED_EXTENSIONS.includes(extension)) {
+          errors.push(`${file.name}: formato no permitido.`);
+          return;
+        }
+
+        if (file.size > MAX_FILE_SIZE) {
+          errors.push(`${file.name}: supera el límite de 50 MB.`);
+          return;
+        }
+
+        if (existingNames.includes(normalizedName)) {
+          errors.push(`${file.name}: este archivo ya fue agregado.`);
+          return;
+        }
+
+        existingNames.push(normalizedName);
+        validFiles.push(file);
+      });
+
+      setError(errors.join(" "));
+
+      setFiles((current) => {
+        const next = [...current, ...validFiles];
+
+        if (current.length === 0 && validFiles.length > 0) {
+          setPrimaryIndex(0);
+        }
+
+        return next;
+      });
+
+      event.target.value = "";
+    };
+
+    const handleCover = (event) => {
+      const selected = event.target.files?.[0];
+
+      if (!selected) return;
+
+      if (!["PNG", "JPG", "JPEG", "WEBP"].includes(getExtension(selected.name))) {
+        setError("La portada debe ser una imagen PNG, JPG o WEBP.");
+        event.target.value = "";
+        return;
+      }
+
+      if (selected.size > MAX_COVER_SIZE) {
+        setError("La imagen de portada no puede superar los 5 MB.");
+        event.target.value = "";
+        return;
+      }
+
+      setError("");
+      setCover(selected);
+      event.target.value = "";
+    };
+
+    const removeFile = (index) => {
+        const fileToRemove = files[index];
+
+        // Registrar archivos que ya existen en Supabase
+        if (fileToRemove?.id) {
+          setDeletedFiles((current) => [...current, fileToRemove]);
+        }
+
+        setFiles((current) => current.filter((_, i) => i !== index));
+
+        setPrimaryIndex((current) => {
+          if (index === current) return 0;
+          if (index < current) return current - 1;
+          return current;
+        });
+      };
+
+
+const handleSave = async (event) => {
+  event.preventDefault();
+  setError("");
+
+  if (!form.title.trim()) {
+    setError("El título es obligatorio.");
+    return;
+  }
+
+  if (!form.category_id) {
+    setError("Selecciona una categoría.");
+    return;
+  }
+
+  if (cover && cover.size > MAX_COVER_SIZE) {
+    setError("La imagen de portada no puede superar los 5 MB.");
+    return;
+  }
+
+  if (files.length === 0) {
+    setError("Agrega al menos un archivo descargable.");
+    return;
+  }
+
+  const oversizedFile = files.find(
+    (file) => !file.id && file.size > MAX_FILE_SIZE
+  );
+
+  if (oversizedFile) {
+    setError(`El archivo ${oversizedFile.name} supera los 50 MB.`);
+    return;
+  }
+
+  if (!files[primaryIndex]) {
+    setError("Selecciona el archivo principal.");
+    return;
+  }
+
+  const slug = slugify(form.title);
+
+  if (!slug) {
+    setError("No se pudo generar un identificador válido.");
+    return;
+  }
+
+  setSaving(true);
+
+  const uploadedPaths = [];
+  let resourceId = id || null;
+  let isNewResource = !isEditing;
+
+  try {
+    // 1. Crear o actualizar recurso
+    const resourcePayload = {
+      title: form.title.trim(),
+      title_es: form.title_es.trim() || form.title.trim(),
+      description: form.description.trim(),
+      description_es: form.description_es.trim(),
+      category_id: form.category_id,
+      software: form.software.trim(),
+      slug,
+      featured: form.featured,
+      status: form.status,
+    };
+
+    let resource;
+
+    if (isEditing) {
+      const { data, error } = await supabase
+        .from("resources")
+        .update(resourcePayload)
+        .eq("id", id)
+        .select();
+
+      console.log("Respuesta Supabase:", { data, error });
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "Supabase no actualizó ningún registro. Revisa los permisos RLS."
+        );
+      }
+
+      resource = data[0];
+    } else {
+      const { data, error } = await supabase
+        .from("resources")
+        .insert(resourcePayload)
+        .select()
+        .single();
+
+      if (error) throw error;
+      resource = data;
+      resourceId = resource.id;
+    }
+
+    // 2. Preparar portada
+    let coverPath = resource.cover_image || null;
+
+    if (cover) {
+      const imagePath =
+        `covers/${resourceId}/${Date.now()}-${safeFileName(cover.name)}`;
+
+      const { error } = await supabase.storage
+        .from("resources")
+        .upload(imagePath, cover, {
+          contentType: cover.type || "application/octet-stream",
+          upsert: false,
+        });
+
+      if (error) throw error;
+
+      uploadedPaths.push(imagePath);
+      coverPath = imagePath;
+    }
+
+    // 3. Procesar archivos nuevos y existentes
+    const category = categories.find(
+      (item) => item.id === form.category_id
+    );
+
+    const categorySlug = category?.name
+      ? slugify(category.name)
+      : "general";
+
+    const finalFiles = [];
+
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+
+      if (file.id) {
+        finalFiles.push({
+          id: file.id,
+          resource_id: resourceId,
+          file_name: file.file_name,
+          file_path: file.file_path,
+          file_format: file.file_format,
+          file_size: file.file_size,
+          is_primary: index === primaryIndex,
+          sort_order: index,
+        });
+      } else {
+        const filePath =
+          `${categorySlug}/${slug}/${Date.now()}-${index}-${safeFileName(file.name)}`;
+
+        const { error } = await supabase.storage
+          .from("resources")
+          .upload(filePath, file, {
+            contentType: file.type || "application/octet-stream",
+            upsert: false,
+          });
+
+        if (error) throw error;
+
+        uploadedPaths.push(filePath);
+
+        finalFiles.push({
+          resource_id: resourceId,
+          file_name: file.name,
+          file_path: filePath,
+          file_format: getExtension(file.name),
+          file_size: file.size,
+          is_primary: index === primaryIndex,
+          sort_order: index,
+        });
+      }
+    }
+
+    // 4. Actualizar portada
+    const { error: coverUpdateError } = await supabase
+      .from("resources")
+      .update({ cover_image: coverPath })
+      .eq("id", resourceId);
+
+    if (coverUpdateError) throw coverUpdateError;
+
+    // 5. Eliminar registros de archivos retirados
+    if (deletedFiles.length > 0) {
+      const deletedIds = deletedFiles.map((file) => file.id);
+      const deletedPaths = deletedFiles.map((file) => file.file_path);
+
+      const { error } = await supabase
+        .from("resource_files")
+        .delete()
+        .in("id", deletedIds);
+
+      if (error) throw error;
+
+      const { error: storageError } = await supabase.storage
+        .from("resources")
+        .remove(deletedPaths);
+
+      if (storageError) {
+        console.error("Error eliminando archivos del Storage:", storageError);
+      }
+    }
+
+    // 6. Actualizar archivos existentes
+    for (const file of finalFiles.filter((item) => item.id)) {
+      const { error } = await supabase
+        .from("resource_files")
+        .update({
+          is_primary: file.is_primary,
+          sort_order: file.sort_order,
+        })
+        .eq("id", file.id);
+
+      if (error) throw error;
+    }
+
+    // 7. Insertar archivos nuevos
+    const newFiles = finalFiles.filter((file) => !file.id);
+
+    if (newFiles.length > 0) {
+      const { error } = await supabase
+        .from("resource_files")
+        .insert(newFiles);
+
+      if (error) throw error;
+    }
+
+    navigate("/admin/resources");
+
+  } catch (err) {
+    console.error("Error guardando recurso:", err);
+
+    if (uploadedPaths.length > 0) {
+      const { error: cleanupError } = await supabase.storage
+        .from("resources")
+        .remove(uploadedPaths);
+
+      if (cleanupError) {
+        console.error("Error limpiando archivos:", cleanupError);
+      }
+    }
+
+    setError(
+      err.message || "No fue posible guardar el recurso."
+    );
+
+  } finally {
+    setSaving(false);
+  }
+};
+
+
+  return (
+    <div className="max-w-5xl mx-auto">
+      <button
+        type="button"
+        onClick={() => navigate("/admin/resources")}
+        className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-6 transition"
+      >
+        <FiArrowLeft />
+        Volver a recursos
+      </button>
+
+      <div className="mb-8">
+        <p className="text-sm text-blue-400 mb-2">
+          ADMINISTRACIÓN DE CONTENIDO
+        </p>
+
+        <h1 className="text-3xl font-semibold text-white">
+          {isEditing ? "Editar recurso" : "Nuevo recurso"}
+        </h1>
+
+        <p className="text-gray-400 mt-2">
+          {isEditing
+            ? "Modifica la información y los archivos del recurso."
+            : "Registra un recurso y sus archivos descargables."}
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-6">
+        {/* Información general */}
+        <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">
+          <h2 className="text-lg font-medium text-white mb-6">
+            Información general
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Título principal *
+              </label>
+
+              <input
+                required
+                value={form.title}
+                onChange={(e) => updateField("title", e.target.value)}
+                placeholder="Ej. ONKA MTK 6mm² Ground Terminal"
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Título en español
+              </label>
+
+              <input
+                value={form.title_es}
+                onChange={(e) => updateField("title_es", e.target.value)}
+                placeholder="Bornera de puesta a tierra ONKA"
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Descripción principal
+              </label>
+
+              <textarea
+                rows={4}
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500 resize-y"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Descripción en español
+              </label>
+
+              <textarea
+                rows={4}
+                value={form.description_es}
+                onChange={(e) => updateField("description_es", e.target.value)}
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500 resize-y"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Categoría *
+              </label>
+
+              <select
+                required
+                value={form.category_id}
+                onChange={(e) => updateField("category_id", e.target.value)}
+                disabled={loadingCategories}
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500"
+              >
+                <option value="">
+                  {loadingCategories ? "Cargando..." : "Seleccionar categoría"}
+                </option>
+
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name_es || category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Software
+              </label>
+
+              <input
+                value={form.software}
+                onChange={(e) => updateField("software", e.target.value)}
+                placeholder="Ej. Autodesk Revit 2025"
+                className="w-full bg-[#080D19] border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Portada */}
+        <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">
+          <h2 className="text-lg font-medium text-white mb-5">
+            Imagen de portada
+          </h2>
+
+          <label className="block cursor-pointer">
+            <div className="border border-dashed border-white/20 hover:border-blue-500/50 rounded-xl p-7 text-center transition">
+              <FiImage className="mx-auto text-blue-400 mb-3" size={28} />
+
+              <p className="text-sm text-white">
+                Seleccionar imagen de portada
+              </p>
+
+              <p className="text-xs text-gray-500 mt-2">
+                PNG, JPG o WEBP
+              </p>
+
+              {(cover || existingCover) && (
+                <div className="mt-4">
+                  {coverPreview && (
+                    <img
+                      src={coverPreview}
+                      alt="Vista previa de portada"
+                      className="w-full max-h-64 object-contain rounded-lg border border-white/10 bg-[#080D19]"
+                    />
+                  )}
+
+                  <p className="text-xs text-blue-400 mt-3">
+                    {cover
+                      ? cover.name
+                      : existingCover.split("/").pop()}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleCover}
+            />
+          </label>
+        </section>
+
+        {/* Archivos */}
+        <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-lg font-medium text-white">
+                Archivos descargables
+              </h2>
+
+              <p className="text-sm text-gray-400 mt-1">
+                Agrega varios archivos y selecciona uno como principal.
+              </p>
+            </div>
+
+            <label className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-4 py-3 text-sm cursor-pointer transition">
+              <FiUploadCloud size={17} />
+              Agregar archivos
+
+              <input
+                type="file"
+                multiple
+                className="hidden"
+                onChange={handleFiles}
+              />
+            </label>
+          </div>
+
+          {files.length === 0 ? (
+            <div className="border border-dashed border-white/10 rounded-xl p-8 text-center">
+              <FiFile className="mx-auto text-gray-500 mb-3" size={28} />
+
+              <p className="text-sm text-gray-400">
+                Todavía no has agregado archivos.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {files.map((file, index) => (
+                <div
+                  key={`${file.id || file.name || file.file_name}-${index}`}
+                  className="flex flex-col sm:flex-row sm:items-center gap-3 bg-[#080D19] border border-white/10 rounded-xl p-4"
+                >
+                  <FiFile className="text-blue-400 shrink-0" size={20} />
+
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white truncate">
+                      {file.name || file.file_name}
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1">
+                      {file.file_format || getExtension(file.name || file.file_name)}
+                      {" · "}
+                      {(
+                        (file.size ?? file.file_size ?? 0) /
+                        (1024 * 1024)
+                      ).toFixed(2)} MB
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPrimaryIndex(index)}
+                    className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg border transition ${
+                      primaryIndex === index
+                        ? "text-blue-400 border-blue-500/30 bg-blue-500/10"
+                        : "text-gray-400 border-white/10 hover:text-white"
+                    }`}
+                  >
+                    <FiStar size={14} />
+                    {primaryIndex === index ? "Principal" : "Marcar principal"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => removeFile(index)}
+                    className="text-gray-500 hover:text-red-400 p-2 transition"
+                    aria-label={`Eliminar ${file.name || file.file_name}`}
+                  >
+                    <FiTrash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Publicación */}
+        <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">
+          <h2 className="text-lg font-medium text-white mb-5">
+            Publicación
+          </h2>
+
+          <div className="flex flex-col sm:flex-row gap-5">
+            <label className="flex items-center gap-3 text-sm text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.featured}
+                onChange={(e) => updateField("featured", e.target.checked)}
+                className="accent-blue-500 w-4 h-4"
+              />
+              <FiStar className="text-blue-400" />
+              Recurso destacado
+            </label>
+
+            <label className="flex items-center gap-3 text-sm text-gray-300 cursor-pointer">
+              <input
+                type="radio"
+                name="status"
+                checked={form.status === "draft"}
+                onChange={() => updateField("status", "draft")}
+                className="accent-blue-500"
+              />
+              Guardar como borrador
+            </label>
+
+            <label className="flex items-center gap-3 text-sm text-gray-300 cursor-pointer">
+              <input
+                type="radio"
+                name="status"
+                checked={form.status === "published"}
+                onChange={() => updateField("status", "published")}
+                className="accent-blue-500"
+              />
+              <FiGlobe className="text-green-400" />
+              Publicar
+            </label>
+          </div>
+        </section>
+
+        {error && (
+          <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/5 text-sm text-red-400">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pb-8">
+          <button
+            type="button"
+            onClick={() => navigate("/admin/resources")}
+            disabled={saving}
+            className="px-5 py-3 rounded-xl border border-white/10 text-gray-300 hover:bg-white/5 transition"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            disabled={saving || loadingCategories}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition disabled:opacity-50"
+          >
+            <FiSave size={16} />
+            {saving
+              ? isEditing
+                ? "Actualizando recurso..."
+                : "Guardando recurso..."
+              : isEditing
+                ? "Actualizar recurso"
+                : "Guardar recurso"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
