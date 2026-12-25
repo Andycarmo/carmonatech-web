@@ -10,6 +10,7 @@ import AdminUpdatePassword from "./pages/admin/AdminUpdatePassword";
 
 import MainLayout from "./layout/MainLayout";
 import AdminLayout from "./layout/AdminLayout";
+import AdminCategories from "./pages/admin/AdminCategories";
 
 import Home from "./pages/Home";
 import Resources from "./pages/Resources";
@@ -78,6 +79,11 @@ function App() {
                 <Route
                   path="/admin/resources/:id"
                   element={<AdminResourceForm />}
+                />
+                <Route
+                  path="/admin/categories"
+                  element={<AdminCategories />}
+
                 />
               </Route>
             </Route>

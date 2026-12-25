@@ -46,6 +46,32 @@ const ALLOWED_EXTENSIONS = [
   "PNG", "JPG", "JPEG", "WEBP",
 ];
 
+const formatBytes = (bytes = 0) => {
+  if (!bytes) return "0 KB";
+
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  return `${(bytes / 1024).toFixed(0)} KB`;
+};
+
+const getFileInfo = (file) => {
+  const name = file.name || file.file_name || "";
+  const format =
+    file.file_format || getExtension(name);
+
+  const size = file.size ?? file.file_size ?? 0;
+
+  return {
+    name,
+    format: format.toUpperCase(),
+    size,
+    isZip: format.toUpperCase() === "ZIP",
+    isPdf: format.toUpperCase() === "PDF",
+  };
+};
+
 export default function AdminResourceForm() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -204,7 +230,7 @@ useEffect(() => {
       const loadCategories = async () => {
         const { data, error } = await supabase
           .from("categories")
-          .select("id, name, name_es")
+          .select("id, name, name_es, slug")
           .eq("active", true)
           .order("sort_order");
 
@@ -356,8 +382,10 @@ const handleSave = async (event) => {
     return;
   }
 
-  if (files.length === 0) {
-    setError("Agrega al menos un archivo descargable.");
+  if (form.status === "published" && files.length === 0) {
+    setError(
+      "Para publicar un recurso debes agregar al menos un archivo descargable."
+    );
     return;
   }
 
@@ -460,9 +488,7 @@ const handleSave = async (event) => {
       (item) => item.id === form.category_id
     );
 
-    const categorySlug = category?.name
-      ? slugify(category.name)
-      : "general";
+    const categorySlug = category?.slug || "general";
 
     const finalFiles = [];
 
@@ -611,6 +637,18 @@ const handleSave = async (event) => {
       setSaving(false);
     }
 };
+
+const totalFileSize = files.reduce((total, file) => {
+  return total + (file.size ?? file.file_size ?? 0);
+}, 0);
+
+const zipCount = files.filter(
+  (file) => getFileInfo(file).isZip
+).length;
+
+const availableFormats = [
+  ...new Set(files.map((file) => getFileInfo(file).format)),
+];
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -794,16 +832,18 @@ const handleSave = async (event) => {
           </label>
         </section>
 
-        {/* Archivos */}
+
+        {/* ARCHIVOS DESCARGABLES */}
         <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
               <h2 className="text-lg font-medium text-white">
                 Archivos descargables
               </h2>
 
               <p className="text-sm text-gray-400 mt-1">
-                Agrega varios archivos y selecciona uno como principal.
+                Administra los formatos y archivos disponibles para descarga.
               </p>
             </div>
 
@@ -820,6 +860,60 @@ const handleSave = async (event) => {
             </label>
           </div>
 
+          {/* RESUMEN */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+
+            <div className="bg-[#080D19] border border-white/10 rounded-xl p-4">
+              <p className="text-xs text-gray-500">Archivos</p>
+              <p className="text-xl font-semibold text-white mt-2">
+                {files.length}
+              </p>
+            </div>
+
+            <div className="bg-[#080D19] border border-white/10 rounded-xl p-4">
+              <p className="text-xs text-gray-500">Tamaño total</p>
+              <p className="text-xl font-semibold text-white mt-2">
+                {formatBytes(totalFileSize)}
+              </p>
+            </div>
+
+            <div className="bg-[#080D19] border border-white/10 rounded-xl p-4">
+              <p className="text-xs text-gray-500">Formatos</p>
+              <p className="text-xl font-semibold text-white mt-2">
+                {availableFormats.length}
+              </p>
+            </div>
+
+            <div className="bg-[#080D19] border border-white/10 rounded-xl p-4">
+              <p className="text-xs text-gray-500">Paquetes ZIP</p>
+              <p className="text-xl font-semibold text-blue-400 mt-2">
+                {zipCount}
+              </p>
+            </div>
+
+          </div>
+
+          {/* FORMATOS */}
+          {files.length > 0 && (
+            <div className="mb-5">
+              <p className="text-xs text-gray-500 mb-2">
+                FORMATOS DISPONIBLES
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                {availableFormats.map((format) => (
+                  <span
+                    key={format}
+                    className="px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs font-medium"
+                  >
+                    {format}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* LISTA DE ARCHIVOS */}
           {files.length === 0 ? (
             <div className="border border-dashed border-white/10 rounded-xl p-8 text-center">
               <FiFile className="mx-auto text-gray-500 mb-3" size={28} />
@@ -827,57 +921,101 @@ const handleSave = async (event) => {
               <p className="text-sm text-gray-400">
                 Todavía no has agregado archivos.
               </p>
+
+              <p className="text-xs text-gray-600 mt-2">
+                Puedes guardar como borrador y agregarlos posteriormente.
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {files.map((file, index) => (
-                <div
-                  key={`${file.id || file.name || file.file_name}-${index}`}
-                  className="flex flex-col sm:flex-row sm:items-center gap-3 bg-[#080D19] border border-white/10 rounded-xl p-4"
-                >
-                  <FiFile className="text-blue-400 shrink-0" size={20} />
 
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white truncate">
-                      {file.name || file.file_name}
-                    </p>
+              {files.map((file, index) => {
+                const info = getFileInfo(file);
 
-                    <p className="text-xs text-gray-500 mt-1">
-                      {file.file_format || getExtension(file.name || file.file_name)}
-                      {" · "}
-                      {(
-                        (file.size ?? file.file_size ?? 0) /
-                        (1024 * 1024)
-                      ).toFixed(2)} MB
-                    </p>
+                return (
+                  <div
+                    key={`${file.id || info.name}-${index}`}
+                    className="flex flex-col sm:flex-row sm:items-center gap-3 bg-[#080D19] border border-white/10 rounded-xl p-4"
+                  >
+
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                      info.isZip
+                        ? "bg-purple-500/10 text-purple-400"
+                        : info.isPdf
+                          ? "bg-red-500/10 text-red-400"
+                          : "bg-blue-500/10 text-blue-400"
+                    }`}>
+                      <FiFile size={19} />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+
+                      <p className="text-sm text-white truncate">
+                        {info.name}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+
+                        <span className="text-xs text-gray-400">
+                          {info.format}
+                        </span>
+
+                        <span className="text-gray-700">·</span>
+
+                        <span className="text-xs text-gray-500">
+                          {formatBytes(info.size)}
+                        </span>
+
+                        {info.isZip && (
+                          <span className="text-[10px] px-2 py-1 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                            PAQUETE COMPLETO
+                          </span>
+                        )}
+
+                        {file.id && (
+                          <span className="text-[10px] px-2 py-1 rounded-md bg-green-500/10 text-green-400">
+                            GUARDADO
+                          </span>
+                        )}
+
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setPrimaryIndex(index)}
+                      className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg border transition ${
+                        primaryIndex === index
+                          ? "text-blue-400 border-blue-500/30 bg-blue-500/10"
+                          : "text-gray-400 border-white/10 hover:text-white"
+                      }`}
+                    >
+                      <FiStar size={14} />
+                      {primaryIndex === index ? "Principal" : "Marcar principal"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => removeFile(index)}
+                      className="text-gray-500 hover:text-red-400 p-2 transition"
+                      aria-label={`Eliminar ${info.name}`}
+                    >
+                      <FiTrash2 size={16} />
+                    </button>
+
                   </div>
+                );
+              })}
 
-                  <button
-                    type="button"
-                    onClick={() => setPrimaryIndex(index)}
-                    className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg border transition ${
-                      primaryIndex === index
-                        ? "text-blue-400 border-blue-500/30 bg-blue-500/10"
-                        : "text-gray-400 border-white/10 hover:text-white"
-                    }`}
-                  >
-                    <FiStar size={14} />
-                    {primaryIndex === index ? "Principal" : "Marcar principal"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => removeFile(index)}
-                    className="text-gray-500 hover:text-red-400 p-2 transition"
-                    aria-label={`Eliminar ${file.name || file.file_name}`}
-                  >
-                    <FiTrash2 size={16} />
-                  </button>
-                </div>
-              ))}
             </div>
           )}
+
+          <p className="text-xs text-gray-500 mt-5">
+            Tamaño máximo por archivo: 50 MB.
+          </p>
+
         </section>
+
 
         {/* Publicación */}
         <section className="bg-[#101827] border border-white/10 rounded-2xl p-6">

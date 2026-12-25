@@ -2,7 +2,6 @@
 import {
   FiBox,
   FiLayers,
-  FiFileText,
   FiSmartphone,
 } from "react-icons/fi";
 
@@ -77,8 +76,7 @@ export const filters = [
   { id: "all", es: "Todos", en: "All" },
   { id: "solidworks", es: "SolidWorks", en: "SolidWorks" },
   { id: "revit", es: "Revit", en: "Revit" },
-  { id: "technical", es: "Técnicos", en: "Technical" },
-  { id: "apps", es: "Aplicaciones", en: "Apps" },
+  { id: "apps", es: "Aplicaciones", en: "Applications" },
 ];
 
 // CATÁLOGO DE RECURSOS
