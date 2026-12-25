@@ -4,6 +4,7 @@ import { AdminAuthProvider } from "./admin/AdminAuthContext";
 import ProtectedAdminRoute from "./admin/ProtectedAdminRoute";
 import AdminResources from "./pages/admin/AdminResources";
 import AdminResourceForm from "./pages/admin/AdminResourceForm";
+import { UnsavedChangesProvider } from "./admin/UnsavedChangesContext";
 
 import AdminUpdatePassword from "./pages/admin/AdminUpdatePassword";
 
@@ -38,49 +39,51 @@ function HomePage() {
 function App() {
   return (
     <AdminAuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Sitio público */}
-          <Route element={<MainLayout />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/resources" element={<Resources />} />
-          </Route>
-
-          {/* Acceso administrativo */}
-          <Route
-            path="/admin/login"
-            element={<AdminLogin />}
-          />
-
-          {/* Actualización de contraseña */}
-          <Route
-            path="/admin/update-password"
-            element={<AdminUpdatePassword />}
-          />
-
-          {/* Rutas protegidas */}
-          <Route element={<ProtectedAdminRoute />}>
-            <Route element={<AdminLayout />}>
-              <Route
-                path="/admin"
-                element={<AdminDashboard />}
-              />
-              <Route
-                path="/admin/resources"
-                element={<AdminResources />}
-              />
-              <Route
-                path="/admin/resources/new"
-                element={<AdminResourceForm />}
-              />
-              <Route
-                path="/admin/resources/:id"
-                element={<AdminResourceForm />}
-              />
+      <UnsavedChangesProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Sitio público */}
+            <Route element={<MainLayout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/resources" element={<Resources />} />
             </Route>
-          </Route>
-        </Routes>
-      </BrowserRouter>
+
+            {/* Acceso administrativo */}
+            <Route
+              path="/admin/login"
+              element={<AdminLogin />}
+            />
+
+            {/* Actualización de contraseña */}
+            <Route
+              path="/admin/update-password"
+              element={<AdminUpdatePassword />}
+            />
+
+            {/* Rutas protegidas */}
+            <Route element={<ProtectedAdminRoute />}>
+              <Route element={<AdminLayout />}>
+                <Route
+                  path="/admin"
+                  element={<AdminDashboard />}
+                />
+                <Route
+                  path="/admin/resources"
+                  element={<AdminResources />}
+                />
+                <Route
+                  path="/admin/resources/new"
+                  element={<AdminResourceForm />}
+                />
+                <Route
+                  path="/admin/resources/:id"
+                  element={<AdminResourceForm />}
+                />
+              </Route>
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </UnsavedChangesProvider>
     </AdminAuthProvider>
   );
 }

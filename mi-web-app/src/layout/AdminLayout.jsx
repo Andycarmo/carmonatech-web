@@ -1,5 +1,6 @@
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useUnsavedChanges } from "../admin/UnsavedChangesContext";
 import {
   FiGrid,
   FiFolder,
@@ -28,8 +29,18 @@ const navigation = [
 export default function AdminLayout() {
   const { user, logout } = useAdminAuth();
   const navigate = useNavigate();
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useUnsavedChanges();
 
   const handleLogout = async () => {
+    if (
+      hasUnsavedChanges &&
+      !window.confirm("Tienes cambios sin guardar. ¿Deseas cerrar sesión?")
+    ) {
+      return;
+    }
+
+    setHasUnsavedChanges(false);
+
     try {
       await logout();
       navigate("/admin/login", { replace: true });
@@ -65,6 +76,16 @@ export default function AdminLayout() {
                 key={item.path}
                 to={item.path}
                 end={item.end}
+                onClick={(event) => {
+                  if (
+                    hasUnsavedChanges &&
+                    !window.confirm("Tienes cambios sin guardar. ¿Deseas salir?")
+                  ) {
+                    event.preventDefault();
+                  } else if (hasUnsavedChanges) {
+                    setHasUnsavedChanges(false);
+                  }
+                }}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-3 rounded-xl text-sm transition ${
                     isActive

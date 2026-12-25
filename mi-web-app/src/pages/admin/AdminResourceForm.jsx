@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useUnsavedChanges } from "../../admin/UnsavedChangesContext";
 import {
   FiArrowLeft,
   FiUploadCloud,
@@ -46,38 +46,6 @@ const ALLOWED_EXTENSIONS = [
   "PNG", "JPG", "JPEG", "WEBP",
 ];
 
-const validateFiles = (selectedFiles) => {
-  const validFiles = [];
-  const existingNames = files.map((file) => file.name.toLowerCase());
-  const errors = [];
-
-  selectedFiles.forEach((file) => {
-    const extension = getExtension(file.name);
-
-    if (!ALLOWED_EXTENSIONS.includes(extension)) {
-      errors.push(`${file.name}: formato no permitido.`);
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      errors.push(`${file.name}: supera el límite de 50 MB.`);
-      return;
-    }
-
-    const normalizedName = file.name.toLowerCase();
-
-      if (existingNames.includes(normalizedName)) {
-        errors.push(`${file.name}: este archivo ya fue agregado.`);
-        return;
-      }
-
-      existingNames.push(normalizedName);
-      validFiles.push(file);
-  });
-
-  return { validFiles, errors };
-};
-
 export default function AdminResourceForm() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -86,6 +54,7 @@ export default function AdminResourceForm() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const { setHasUnsavedChanges } = useUnsavedChanges();
 
   const [form, setForm] = useState({
     title: "",
@@ -98,12 +67,39 @@ export default function AdminResourceForm() {
     status: "draft",
   });
 
+  const [initialForm, setInitialForm] = useState(null);
+  const [initialFilesSnapshot, setInitialFilesSnapshot] = useState([]);
+
   const [cover, setCover] = useState(null);
   const [coverPreview, setCoverPreview] = useState("");
   const [existingCover, setExistingCover] = useState("");
   const [files, setFiles] = useState([]);
   const [deletedFiles, setDeletedFiles] = useState([]);
   const [primaryIndex, setPrimaryIndex] = useState(0);
+
+  const emptyForm = {
+    title: "",
+    title_es: "",
+    description: "",
+    description_es: "",
+    category_id: "",
+    software: "",
+    featured: false,
+    status: "draft",
+  };
+
+  const currentFilesSnapshot = files.map((file, index) => ({
+    id: file.id || null,
+    name: file.name || file.file_name,
+    size: file.size ?? file.file_size ?? 0,
+    is_primary: index === primaryIndex,
+  }));
+
+  const hasChanges =
+    JSON.stringify(form) !== JSON.stringify(initialForm || emptyForm) ||
+    Boolean(cover) ||
+    JSON.stringify(currentFilesSnapshot) !==
+      JSON.stringify(initialFilesSnapshot);
 
 useEffect(() => {
   if (cover) {
@@ -156,6 +152,16 @@ useEffect(() => {
         featured: data.featured || false,
         status: data.status || "draft",
       });
+      setInitialForm({
+        title: data.title || "",
+        title_es: data.title_es || "",
+        description: data.description || "",
+        description_es: data.description_es || "",
+        category_id: data.category_id || "",
+        software: data.software || "",
+        featured: data.featured || false,
+        status: data.status || "draft",
+      });
 
       setExistingCover(data.cover_image || "");
       console.log("Portada recuperada de Supabase:", data.cover_image);
@@ -178,7 +184,18 @@ useEffect(() => {
         (file) => file.is_primary
       );
 
-      setPrimaryIndex(mainFileIndex >= 0 ? mainFileIndex : 0);
+      const selectedPrimaryIndex = mainFileIndex >= 0 ? mainFileIndex : 0;
+
+      setPrimaryIndex(selectedPrimaryIndex);
+
+      setInitialFilesSnapshot(
+        (existingFiles || []).map((file, index) => ({
+          id: file.id,
+          name: file.file_name,
+          size: file.file_size,
+          is_primary: index === selectedPrimaryIndex,
+        }))
+      );
 
       setLoadingCategories(false);
     };
@@ -207,12 +224,30 @@ useEffect(() => {
       }
     }, [id]);
 
-  const updateField = (field, value) => {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  };
+    useEffect(() => {
+      setHasUnsavedChanges(hasChanges);
+
+      const handleBeforeUnload = (event) => {
+        if (!hasChanges) return;
+
+        event.preventDefault();
+        event.returnValue = "";
+      };
+
+      window.addEventListener("beforeunload", handleBeforeUnload);
+
+      return () => {
+        window.removeEventListener("beforeunload", handleBeforeUnload);
+        setHasUnsavedChanges(false);
+      };
+    }, [hasChanges, setHasUnsavedChanges]);
+
+    const updateField = (field, value) => {
+      setForm((current) => ({
+        ...current,
+        [field]: value,
+      }));
+    };
 
     const handleFiles = (event) => {
       const selected = Array.from(event.target.files || []);
@@ -400,7 +435,8 @@ const handleSave = async (event) => {
     }
 
     // 2. Preparar portada
-    let coverPath = resource.cover_image || null;
+    const previousCoverPath = resource.cover_image || null;
+    let coverPath = previousCoverPath;
 
     if (cover) {
       const imagePath =
@@ -479,6 +515,28 @@ const handleSave = async (event) => {
 
     if (coverUpdateError) throw coverUpdateError;
 
+    // Eliminar portada anterior después de actualizar correctamente
+    if (
+      cover &&
+      previousCoverPath &&
+      previousCoverPath !== coverPath
+    ) {
+      const { data: removedFiles, error: oldCoverError } =
+        await supabase.storage
+          .from("resources")
+          .remove([previousCoverPath]);
+
+      console.log("Portada anterior eliminada:", removedFiles);
+      console.log("Error al eliminar portada:", oldCoverError);
+
+      if (oldCoverError) {
+        setError(
+          "La portada nueva se guardó, pero no se pudo eliminar la anterior: " +
+          oldCoverError.message
+        );
+      }
+    }
+
     // 5. Eliminar registros de archivos retirados
     if (deletedFiles.length > 0) {
       const deletedIds = deletedFiles.map((file) => file.id);
@@ -527,33 +585,47 @@ const handleSave = async (event) => {
     navigate("/admin/resources");
 
   } catch (err) {
-    console.error("Error guardando recurso:", err);
+      console.error("Error guardando recurso:", err);
 
-    if (uploadedPaths.length > 0) {
-      const { error: cleanupError } = await supabase.storage
-        .from("resources")
-        .remove(uploadedPaths);
+      // Limpiar únicamente los archivos nuevos de esta operación
+      if (uploadedPaths.length > 0) {
+        const { error: cleanupError } = await supabase.storage
+          .from("resources")
+          .remove(uploadedPaths);
 
-      if (cleanupError) {
-        console.error("Error limpiando archivos:", cleanupError);
+        if (cleanupError) {
+          console.error(
+            "Error limpiando archivos nuevos:",
+            cleanupError
+          );
+        }
       }
+
+      const errorMessage = isEditing
+        ? `El recurso pudo quedar parcialmente actualizado. ${err.message}`
+        : err.message || "No fue posible guardar el recurso.";
+
+      setError(errorMessage);
+
+    } finally {
+      setSaving(false);
     }
-
-    setError(
-      err.message || "No fue posible guardar el recurso."
-    );
-
-  } finally {
-    setSaving(false);
-  }
 };
-
 
   return (
     <div className="max-w-5xl mx-auto">
       <button
         type="button"
-        onClick={() => navigate("/admin/resources")}
+        onClick={() => {
+          if (
+            hasChanges &&
+            !window.confirm("Tienes cambios sin guardar. ¿Deseas salir?")
+          ) {
+            return;
+          }
+
+          navigate("/admin/resources");
+        }}
         className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-6 transition"
       >
         <FiArrowLeft />
@@ -859,7 +931,16 @@ const handleSave = async (event) => {
         <div className="flex justify-end gap-3 pb-8">
           <button
             type="button"
-            onClick={() => navigate("/admin/resources")}
+            onClick={() => {
+              if (
+                hasChanges &&
+                !window.confirm("Tienes cambios sin guardar. ¿Deseas salir?")
+              ) {
+                return;
+              }
+
+              navigate("/admin/resources");
+            }}
             disabled={saving}
             className="px-5 py-3 rounded-xl border border-white/10 text-gray-300 hover:bg-white/5 transition"
           >
