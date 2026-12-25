@@ -110,26 +110,25 @@ export const resources = [
   zip: "",
   featured: true,
 },
-  {
-    id: 2,
-    title: "Engineering Utility App",
-    titleEs: "Aplicación de herramientas técnicas",
-    category: "apps",
-    description:
-      "Digital tool for engineering calculations and technical references.",
-    descriptionEs:
-      "Herramienta digital para cálculos y consultas técnicas.",
-    software: "Android",
-    formats: ["APK"],
-    size: "8 MB",
-    image:
-      "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?w=900",
-    files: [
-      { format: "APK", path: "" },
-    ],
-    zip: "",
-    featured: false,
-  },
+{
+  id: 2,
+  title: "Hypertro",
+  titleEs: "Hypertro",
+  category: "apps",
+  description:
+    "Personal workout app to build muscle, track training sessions, and monitor your progress.",
+  descriptionEs:
+    "Aplicación de entrenamiento personal para desarrollar masa muscular, registrar sesiones y seguir tu progreso.",
+  software: "Android",
+  formats: ["APK"],
+  size: "Próximamente",
+  image: "/images/resources/hypertro.png",
+  files: [
+    { format: "APK", path: "" },
+  ],
+  zip: "",
+  featured: false,
+},
 {
   id: 3,
   title: "Pillow Block Bearing Assembly – 1in",
