@@ -13,6 +13,7 @@ import {
   FiEyeOff,
   FiGrid,
   FiList,
+  FiCopy,
   FiTrash2,
 } from "react-icons/fi";
 
@@ -34,6 +35,64 @@ export default function AdminResources() {
   const [fileCounts, setFileCounts] = useState({});
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
   const [viewMode, setViewMode] = useState("table");
+  const [duplicatingId, setDuplicatingId] = useState(null);
+
+  const handleDuplicateResource = async (resource) => {
+    const confirmed = window.confirm(
+      `¿Deseas crear una copia de "${resource.title}"?\n\nLa copia será un borrador sin portada ni archivos descargables.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDuplicatingId(resource.id);
+      setError("");
+
+      const timestamp = Date.now();
+
+      const baseSlug = resource.slug || "recurso";
+
+      const newResource = {
+        title: `Copia de ${resource.title}`,
+        title_es: `Copia de ${resource.title_es || resource.title}`,
+        slug: `${baseSlug}-copia-${timestamp}`,
+        description: resource.description,
+        description_es: resource.description_es,
+        software: resource.software,
+        category_id: resource.category_id,
+        subcategory_id: resource.subcategory_id,
+        status: "draft",
+        featured: false,
+        cover_image: null,
+      };
+
+      const { data, error } = await supabase
+        .from("resources")
+        .insert(newResource)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setResources((current) => [data, ...current]);
+
+      setFileCounts((current) => ({
+        ...current,
+        [data.id]: 0,
+      }));
+
+      navigate(`/admin/resources/${data.id}`);
+
+    } catch (err) {
+      console.error("Error duplicando recurso:", err);
+
+      setError(
+        err.message || "No fue posible duplicar el recurso."
+      );
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
 
   const loadResources = async () => {
     setLoading(true);
@@ -668,6 +727,22 @@ const availableSubcategories =
                             <FiEdit2 size={16} />
                           </button>
                           <button
+                              type="button"
+                              onClick={() => handleDuplicateResource(resource)}
+                              disabled={
+                                deletingId === resource.id ||
+                                duplicatingId === resource.id
+                              }
+                              className="p-2 rounded-lg text-gray-400 hover:text-purple-400 hover:bg-purple-500/10 transition disabled:opacity-50"
+                              title="Duplicar recurso"
+                            >
+                              {duplicatingId === resource.id ? (
+                                <FiRefreshCw size={16} className="animate-spin" />
+                              ) : (
+                                <FiCopy size={16} />
+                              )}
+                            </button>
+                          <button
                             type="button"
                             onClick={() => handleToggleStatus(resource)}
                             disabled={
@@ -718,13 +793,198 @@ const availableSubcategories =
               Mostrando {filteredResources.length} de {resources.length} recursos.
             </p>
           </div>
-        ) : (
-          <div>
-            {/* Aquí construiremos la vista de tarjetas */}
+        
+            ) : (
+              <div>
+                {/* CARDS VIEW */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {filteredResources.map((resource) => {
+                    const subcategory = subcategories.find(
+                      (item) => item.id === resource.subcategory_id
+                    );
+
+                    const fileCount = fileCounts[resource.id] || 0;
+
+                    const coverSrc = resource.cover_image
+                      ? resource.cover_image.startsWith("http")
+                        ? resource.cover_image
+                        : supabase.storage
+                            .from("resources")
+                            .getPublicUrl(resource.cover_image)
+                            .data.publicUrl
+                      : null;
+
+                    return (
+                      <div
+                        key={resource.id}
+                        className="group overflow-hidden rounded-2xl border border-white/10 bg-[#101827] transition-all duration-300 hover:border-blue-500/30 hover:bg-[#131e30]"
+                      >
+                        {/* COVER */}
+                        <div className="relative h-48 overflow-hidden bg-[#080D19]">
+                          {coverSrc ? (
+                            <img
+                              src={coverSrc}
+                              alt={resource.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-blue-400/50">
+                              <FiFolder size={42} />
+                            </div>
+                          )}
+
+                          {/* STATUS */}
+                          <span
+                            className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-medium backdrop-blur-md ${
+                              resource.status === "published"
+                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/20"
+                                : "bg-amber-500/15 text-amber-400 border border-amber-500/20"
+                            }`}
+                          >
+                            {resource.status === "published"
+                              ? "Publicado"
+                              : "Borrador"}
+                          </span>
+
+                          {/* FEATURED */}
+                          {resource.featured && (
+                            <span className="absolute right-3 top-3 rounded-full border border-blue-500/20 bg-blue-500/15 px-3 py-1 text-xs text-blue-400 backdrop-blur-md">
+                              Destacado
+                            </span>
+                          )}
+                        </div>
+
+                        {/* CONTENT */}
+                        <div className="p-5">
+                          <div className="mb-3">
+                            <h3 className="line-clamp-1 text-base font-semibold text-white">
+                              {resource.title}
+                            </h3>
+
+                            <p className="mt-1 text-xs text-gray-500">
+                              {resource.software || resource.slug}
+                            </p>
+                          </div>
+
+                          {/* CATEGORY */}
+                          <div className="mb-4 flex flex-wrap items-center gap-2">
+                            <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-gray-300">
+                              {getCategoryName(resource.category_id)}
+                            </span>
+
+                            {subcategory && (
+                              <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-gray-500">
+                                {subcategory.name_es || subcategory.name}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* METADATA */}
+                          <div className="flex items-center justify-between border-t border-white/5 pt-4">
+                            <div className="flex items-center gap-2 text-xs text-gray-400">
+                              <FiFolder size={14} />
+                              <span>
+                                {fileCount} {fileCount === 1 ? "archivo" : "archivos"}
+                              </span>
+                            </div>
+
+                            <span className="text-xs text-gray-500">
+                              {new Date(resource.created_at).toLocaleDateString("es-CO")}
+                            </span>
+                          </div>
+
+                          {/* ACTIONS */}
+                          <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/admin/resources/${resource.id}`)
+                              }
+                              disabled={deletingId === resource.id}
+                              className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-blue-400 transition hover:bg-blue-500/10 disabled:opacity-50"
+                            >
+                              <FiEdit2 size={15} />
+                              Editar
+                            </button>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDuplicateResource(resource)}
+                                disabled={
+                                  deletingId === resource.id ||
+                                  duplicatingId === resource.id
+                                }
+                                className="rounded-lg p-2 text-gray-400 transition hover:bg-purple-500/10 hover:text-purple-400 disabled:opacity-50"
+                                title="Duplicar recurso"
+                              >
+                                {duplicatingId === resource.id ? (
+                                  <FiRefreshCw size={16} className="animate-spin" />
+                                ) : (
+                                  <FiCopy size={16} />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStatus(resource)}
+                                disabled={
+                                  deletingId === resource.id ||
+                                  updatingStatusId === resource.id
+                                }
+                                className={`rounded-lg p-2 transition disabled:opacity-50 ${
+                                  resource.status === "published"
+                                    ? "text-gray-400 hover:bg-amber-500/10 hover:text-amber-400"
+                                    : "text-gray-400 hover:bg-green-500/10 hover:text-green-400"
+                                }`}
+                                title={
+                                  resource.status === "published"
+                                    ? "Despublicar recurso"
+                                    : "Publicar recurso"
+                                }
+                              >
+                                {updatingStatusId === resource.id ? (
+                                  <FiRefreshCw size={16} className="animate-spin" />
+                                ) : resource.status === "published" ? (
+                                  <FiEyeOff size={16} />
+                                ) : (
+                                  <FiGlobe size={16} />
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteResource(resource)}
+                                disabled={deletingId === resource.id}
+                                className="rounded-lg p-2 text-gray-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+                                title="Eliminar recurso"
+                              >
+                                {deletingId === resource.id ? (
+                                  <FiRefreshCw size={16} className="animate-spin" />
+                                ) : (
+                                  <FiTrash2 size={16} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <p className="mt-5 text-xs text-gray-500">
+                  Mostrando {filteredResources.length} de {resources.length} recursos.
+                </p>
+              </div>
+            )}
+
           </div>
         )}
       </div>
-    )}
-  </div>
+    </div>
   );
 }
