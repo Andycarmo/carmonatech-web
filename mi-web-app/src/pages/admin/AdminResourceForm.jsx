@@ -420,11 +420,6 @@ const handleSave = async (event) => {
     return;
   }
 
-  if (!files[primaryIndex]) {
-    setError("Selecciona el archivo principal.");
-    return;
-  }
-
   const slug = slugify(form.title);
 
   if (!slug) {

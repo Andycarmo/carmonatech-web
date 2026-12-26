@@ -18,14 +18,15 @@ import { useAdminAuth } from "../admin/AdminAuthContext";
 
 const navigation = [
   { label: "Dashboard", path: "/admin", icon: FiGrid, end: true },
-  { label: "Recursos", path: "/admin/resources", icon: FiFolder },
   { label: "Categorías", path: "/admin/categories", icon: FiTag },
+  { label: "Subcategorías", path: "/admin/subcategories", icon: FiLayers,},
+  { label: "Recursos", path: "/admin/resources", icon: FiFolder },
   { label: "Multimedia", path: "/admin/media", icon: FiImage },
   { label: "CRM", path: "/admin/crm", icon: FiUsers },
   { label: "Mensajes", path: "/admin/messages", icon: FiMessageSquare },
   { label: "Analíticas", path: "/admin/analytics", icon: FiBarChart2 },
   { label: "Configuración", path: "/admin/settings", icon: FiSettings },
-  { label: "Subcategorías", path: "/admin/subcategories", icon: FiLayers,},
+  
 ];
   
 export default function AdminLayout() {

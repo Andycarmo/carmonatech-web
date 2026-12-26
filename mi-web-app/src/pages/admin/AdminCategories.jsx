@@ -12,6 +12,7 @@ import {
   FiSave,
   FiX,
   FiPlus,
+  FiTrash2
 } from "react-icons/fi";
 
 import { supabase } from "../../lib/supabase";
@@ -42,6 +43,82 @@ export default function AdminCategories() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDeleteCategory = async (category) => {
+    setDeletingId(category.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      // 1. Consultar subcategorías asociadas
+      const { data: subcategories, error: subError } = await supabase
+        .from("subcategories")
+        .select("id")
+        .eq("category_id", category.id);
+
+      if (subError) throw subError;
+
+      // 2. Consultar recursos asociados
+      const { data: resources, error: resourceError } = await supabase
+        .from("resources")
+        .select("id")
+        .eq("category_id", category.id);
+
+      if (resourceError) throw resourceError;
+
+      const subcategoryCount = subcategories?.length || 0;
+      const resourceCount = resources?.length || 0;
+
+      // 3. Bloquear si tiene contenido relacionado
+      if (subcategoryCount > 0 || resourceCount > 0) {
+        const messages = [];
+
+        if (subcategoryCount > 0) {
+          messages.push(`${subcategoryCount} subcategoría(s)`);
+        }
+
+        if (resourceCount > 0) {
+          messages.push(`${resourceCount} recurso(s)`);
+        }
+
+        setError(
+          `No se puede eliminar "${category.name_es || category.name}". ` +
+          `Tiene asociados: ${messages.join(" y ")}.`
+        );
+
+        return;
+      }
+
+      // 4. Confirmar eliminación
+      const confirmed = window.confirm(
+        `¿Estás seguro de eliminar la categoría "${category.name_es || category.name}"?\n\n` +
+        "Esta acción no se puede deshacer."
+      );
+
+      if (!confirmed) return;
+
+      // 5. Eliminar categoría
+      const { error: deleteError } = await supabase
+        .from("categories")
+        .delete()
+        .eq("id", category.id);
+
+      if (deleteError) throw deleteError;
+
+      // 6. Actualizar interfaz
+      setCategories((current) =>
+        current.filter((item) => item.id !== category.id)
+      );
+
+      setSuccess("Categoría eliminada correctamente.");
+    } catch (err) {
+      console.error("Error eliminando categoría:", err);
+      setError(err.message || "No se pudo eliminar la categoría.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const loadCategories = useCallback(async () => {
     setLoading(true);
@@ -533,7 +610,7 @@ export default function AdminCategories() {
                       <button
                         type="button"
                         title="Editar"
-                        disabled={savingId !== null}
+                        disabled={savingId !== null || deletingId !== null}
                         onClick={() => startEditing(category)}
                         className="p-2 rounded-lg text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 disabled:opacity-30"
                       >
@@ -565,7 +642,7 @@ export default function AdminCategories() {
 
                       <button
                         type="button"
-                        disabled={savingId !== null}
+                        disabled={savingId !== null || deletingId !== null}
                         onClick={() => toggleCategory(category)}
                         className={`p-2 rounded-lg transition disabled:opacity-30 ${
                           category.active
@@ -578,6 +655,19 @@ export default function AdminCategories() {
                           <FiEyeOff size={17} />
                         ) : (
                           <FiEye size={17} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        title="Eliminar categoría"
+                        disabled={savingId !== null || deletingId !== null}
+                        onClick={() => handleDeleteCategory(category)}
+                        className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 disabled:opacity-30"
+                      >
+                        {deletingId === category.id ? (
+                          <span className="text-xs">...</span>
+                        ) : (
+                          <FiTrash2 size={17} />
                         )}
                       </button>
                     </div>

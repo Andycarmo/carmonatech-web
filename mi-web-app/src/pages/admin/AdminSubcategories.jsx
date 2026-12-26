@@ -12,6 +12,7 @@ import {
   FiEdit2,
   FiSave,
   FiX,
+  FiTrash2,
 } from "react-icons/fi";
 
 import { supabase } from "../../lib/supabase";
@@ -43,6 +44,63 @@ export default function AdminSubcategories() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDeleteSubcategory = async (subcategory) => {
+    setDeletingId(subcategory.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      // 1. Consultar recursos asociados
+      const { data: resources, error: resourceError } = await supabase
+        .from("resources")
+        .select("id")
+        .eq("subcategory_id", subcategory.id);
+
+      if (resourceError) throw resourceError;
+
+      const resourceCount = resources?.length || 0;
+
+      // 2. Impedir eliminación si existen recursos
+      if (resourceCount > 0) {
+        setError(
+          `No se puede eliminar "${subcategory.name_es || subcategory.name}". ` +
+          `Tiene ${resourceCount} recurso(s) asociado(s).`
+        );
+
+        return;
+      }
+
+      // 3. Confirmar eliminación
+      const confirmed = window.confirm(
+        `¿Estás seguro de eliminar la subcategoría "${subcategory.name_es || subcategory.name}"?\n\n` +
+        "Esta acción no se puede deshacer."
+      );
+
+      if (!confirmed) return;
+
+      // 4. Eliminar de Supabase
+      const { error: deleteError } = await supabase
+        .from("subcategories")
+        .delete()
+        .eq("id", subcategory.id);
+
+      if (deleteError) throw deleteError;
+
+      // 5. Actualizar listado
+      setSubcategories((current) =>
+        current.filter((item) => item.id !== subcategory.id)
+      );
+
+      setSuccess("Subcategoría eliminada correctamente.");
+    } catch (err) {
+      console.error("Error eliminando subcategoría:", err);
+      setError(err.message || "No se pudo eliminar la subcategoría.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -628,6 +686,19 @@ export default function AdminSubcategories() {
                                   <FiEyeOff size={17} />
                                 ) : (
                                   <FiEye size={17} />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                title="Eliminar subcategoría"
+                                disabled={saving || deletingId !== null}
+                                onClick={() => handleDeleteSubcategory(subcategory)}
+                                className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 disabled:opacity-30"
+                              >
+                                {deletingId === subcategory.id ? (
+                                  <span className="text-xs">...</span>
+                                ) : (
+                                  <FiTrash2 size={17} />
                                 )}
                               </button>
                             </div>

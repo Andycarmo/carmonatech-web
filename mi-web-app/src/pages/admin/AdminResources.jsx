@@ -9,7 +9,11 @@ import {
   FiPackage,
   FiEye,
   FiEdit2,
-  FiTrash2
+  FiGlobe,
+  FiEyeOff,
+  FiGrid,
+  FiList,
+  FiTrash2,
 } from "react-icons/fi";
 
 import { supabase } from "../../lib/supabase";
@@ -19,10 +23,17 @@ export default function AdminResources() {
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [subcategories, setSubcategories] = useState([]);
+  const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedFeatured, setSelectedFeatured] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const [deletingId, setDeletingId] = useState(null);
+  const [fileCounts, setFileCounts] = useState({});
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [viewMode, setViewMode] = useState("table");
 
   const loadResources = async () => {
     setLoading(true);
@@ -32,11 +43,11 @@ export default function AdminResources() {
       const [
         { data: categoryData, error: categoryError },
         { data: resourceData, error: resourceError },
+        { data: subcategoryData, error: subcategoryError },
       ] = await Promise.all([
         supabase
           .from("categories")
           .select("id, name, name_es, slug")
-          .eq("active", true)
           .order("sort_order"),
 
         supabase
@@ -51,18 +62,40 @@ export default function AdminResources() {
             status,
             featured,
             category_id,
+            subcategory_id,
             cover_image,
             created_at,
             updated_at
           `)
           .order("created_at", { ascending: false }),
+          
+          supabase
+            .from("subcategories")
+            .select("id, category_id, name, name_es, slug, active")
+            .order("sort_order", { ascending: true }),
       ]);
+
+      // Consultar archivos asociados a los recursos
+        const { data: fileData, error: fileError } = await supabase
+          .from("resource_files")
+          .select("resource_id");
+
+        if (fileError) throw fileError;
+
+        const counts = (fileData || []).reduce((acc, file) => {
+          acc[file.resource_id] = (acc[file.resource_id] || 0) + 1;
+          return acc;
+        }, {});
+
+        setFileCounts(counts);
 
       if (categoryError) throw categoryError;
       if (resourceError) throw resourceError;
+      if (subcategoryError) throw subcategoryError;
 
       setCategories(categoryData || []);
       setResources(resourceData || []);
+      setSubcategories(subcategoryData || []);
     } catch (err) {
       console.error("Error cargando recursos:", err);
       setError(
@@ -141,6 +174,50 @@ const handleDeleteResource = async (resource) => {
   }
 };
 
+const handleToggleStatus = async (resource) => {
+  const isPublished = resource.status === "published";
+
+  const newStatus = isPublished ? "draft" : "published";
+
+  const action = isPublished ? "despublicar" : "publicar";
+
+  const confirmed = window.confirm(
+    `¿Estás seguro de ${action} "${resource.title}"?`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setUpdatingStatusId(resource.id);
+
+    const { error } = await supabase
+      .from("resources")
+      .update({
+        status: newStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", resource.id);
+
+    if (error) throw error;
+
+    setResources((currentResources) =>
+      currentResources.map((item) =>
+        item.id === resource.id
+          ? { ...item, status: newStatus }
+          : item
+      )
+    );
+  } catch (err) {
+    console.error("Error actualizando estado:", err);
+
+    setError(
+      err.message || "No fue posible actualizar el estado."
+    );
+  } finally {
+    setUpdatingStatusId(null);
+  }
+};
+
   const filteredResources = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
@@ -153,16 +230,48 @@ const handleDeleteResource = async (resource) => {
         selectedCategory === "all" ||
         category?.slug === selectedCategory;
 
+      const matchesSubcategory =
+        selectedSubcategory === "all" ||
+        resource.subcategory_id === selectedSubcategory;
+
+      const matchesStatus =
+        selectedStatus === "all" ||
+        resource.status === selectedStatus;
+
+      const matchesFeatured =
+        selectedFeatured === "all" ||
+        String(resource.featured) === selectedFeatured;
+
       const matchesSearch =
         !normalizedSearch ||
-        resource.title?.toLowerCase().includes(normalizedSearch) ||
-        resource.title_es?.toLowerCase().includes(normalizedSearch) ||
-        resource.slug?.toLowerCase().includes(normalizedSearch) ||
-        resource.software?.toLowerCase().includes(normalizedSearch);
+        [
+          resource.title,
+          resource.title_es,
+          resource.slug,
+          resource.software,
+          resource.description,
+          resource.description_es,
+        ].some((value) =>
+          value?.toLowerCase().includes(normalizedSearch)
+        );
 
-      return matchesCategory && matchesSearch;
+      return (
+        matchesCategory &&
+        matchesSubcategory &&
+        matchesStatus &&
+        matchesFeatured &&
+        matchesSearch
+      );
     });
-  }, [resources, categories, search, selectedCategory]);
+  }, [
+    resources,
+    categories,
+    search,
+    selectedCategory,
+    selectedSubcategory,
+    selectedStatus,
+    selectedFeatured,
+  ]);
 
   const getCategoryName = (categoryId) => {
     const category = categories.find(
@@ -171,6 +280,17 @@ const handleDeleteResource = async (resource) => {
 
     return category?.name_es || category?.name || "Sin categoría";
   };
+
+const availableSubcategories =
+  selectedCategory === "all"
+    ? subcategories
+    : subcategories.filter((subcategory) => {
+        const category = categories.find(
+          (item) => item.slug === selectedCategory
+        );
+
+        return category?.id === subcategory.category_id;
+      });
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -211,50 +331,97 @@ const handleDeleteResource = async (resource) => {
         </div>
       </div>
 
+      {/* RESOURCE STATISTICS */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-[#101827] border border-white/10 rounded-xl p-5">
-          <p className="text-sm text-gray-400">Total de recursos</p>
-          <p className="text-2xl font-semibold text-white mt-2">
-            {loading ? "—" : resources.length}
+
+        {/* TOTAL */}
+        <div className="rounded-2xl border border-slate-800 bg-[#101827] p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-slate-400">
+              Total de recursos
+            </p>
+
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
+              <FiPackage size={20} />
+            </div>
+          </div>
+
+          <p className="mt-4 text-3xl font-semibold text-white">
+            {resources.length}
+          </p>
+
+          <p className="mt-1 text-xs text-slate-500">
+            Recursos registrados
           </p>
         </div>
 
-        <div className="bg-[#101827] border border-white/10 rounded-xl p-5">
-          <p className="text-sm text-gray-400">Publicados</p>
-          <p className="text-2xl font-semibold text-green-400 mt-2">
-            {loading
-              ? "—"
-              : resources.filter((item) => item.status === "published").length}
+        {/* PUBLISHED */}
+        <div className="rounded-2xl border border-slate-800 bg-[#101827] p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-slate-400">
+              Publicados
+            </p>
+
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+              <FiEye size={20} />
+            </div>
+          </div>
+
+          <p className="mt-4 text-3xl font-semibold text-emerald-400">
+            {resources.filter((r) => r.status === "published").length}
+          </p>
+
+          <p className="mt-1 text-xs text-slate-500">
+            Visibles en el sitio web
           </p>
         </div>
 
-        <div className="bg-[#101827] border border-white/10 rounded-xl p-5">
-          <p className="text-sm text-gray-400">Borradores</p>
-          <p className="text-2xl font-semibold text-amber-400 mt-2">
-            {loading
-              ? "—"
-              : resources.filter((item) => item.status === "draft").length}
+        {/* DRAFTS */}
+        <div className="rounded-2xl border border-slate-800 bg-[#101827] p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-slate-400">
+              Borradores
+            </p>
+
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
+              <FiEdit2 size={20} />
+            </div>
+          </div>
+
+          <p className="mt-4 text-3xl font-semibold text-amber-400">
+            {resources.filter((r) => r.status === "draft").length}
+          </p>
+
+          <p className="mt-1 text-xs text-slate-500">
+            Pendientes de publicación
           </p>
         </div>
+
       </div>
 
       <div className="bg-[#101827] border border-white/10 rounded-2xl p-5">
         <div className="flex flex-col lg:flex-row gap-3 mb-6">
-          <div className="relative flex-1">
-            <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+          <div className="relative w-full min-w-0">
+            <FiSearch
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
+              size={17}
+            />
 
             <input
-              type="search"
+              type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar recursos..."
-              className="w-full bg-[#080D19] border border-white/10 rounded-xl py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-blue-500"
+              className="w-full h-[46px] rounded-xl border border-slate-800 bg-[#080d19] pl-11 pr-4 text-sm text-slate-200 placeholder:text-slate-500 outline-none transition-colors focus:border-blue-500"
             />
           </div>
 
           <select
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setSelectedSubcategory("all");
+            }}
             className="bg-[#080D19] border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-300 outline-none focus:border-blue-500"
           >
             <option value="all">Todas las categorías</option>
@@ -264,6 +431,37 @@ const handleDeleteResource = async (resource) => {
                 {category.name_es || category.name}
               </option>
             ))}
+          </select>
+          <select
+            value={selectedSubcategory}
+            onChange={(e) => setSelectedSubcategory(e.target.value)}
+            className="w-full min-w-0 rounded-xl border border-slate-800 bg-[#080d19] px-3 py-3 text-sm text-slate-300 outline-none transition-colors focus:border-blue-500"
+>
+            <option value="all">Todas las subcategorías</option>
+
+            {availableSubcategories.map((subcategory) => (
+              <option key={subcategory.id} value={subcategory.id}>
+                {subcategory.name_es || subcategory.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value)}
+            className="w-full min-w-0 rounded-xl border border-slate-800 bg-[#080d19] px-3 py-3 text-sm text-slate-300 outline-none transition-colors focus:border-blue-500"
+          >
+            <option value="all">Todos los estados</option>
+            <option value="published">Publicados</option>
+            <option value="draft">Borradores</option>
+          </select>
+          <select
+            value={selectedFeatured}
+            onChange={(e) => setSelectedFeatured(e.target.value)}
+            className="w-full min-w-0 rounded-xl border border-slate-800 bg-[#080d19] px-3 py-3 text-sm text-slate-300 outline-none transition-colors focus:border-blue-500"
+          >
+            <option value="all">Todos los recursos</option>
+            <option value="true">Destacados</option>
+            <option value="false">No destacados</option>
           </select>
         </div>
 
@@ -295,12 +493,49 @@ const handleDeleteResource = async (resource) => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left min-w-[650px]">
+  <div>
+    {/* VIEW MODE SELECTOR */}
+    <div className="flex items-center justify-end mb-4">
+      <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#080D19] p-1">
+
+        <button
+          type="button"
+          onClick={() => setViewMode("table")}
+          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
+            viewMode === "table"
+              ? "bg-blue-500/15 text-blue-400"
+              : "text-gray-500 hover:text-white"
+          }`}
+        >
+          <FiList size={16} />
+          <span>Tabla</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setViewMode("cards")}
+          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
+            viewMode === "cards"
+              ? "bg-blue-500/15 text-blue-400"
+              : "text-gray-500 hover:text-white"
+          }`}
+        >
+          <FiGrid size={16} />
+          <span>Tarjetas</span>
+        </button>
+
+      </div>
+    </div>
+
+    {viewMode === "table" ? (
+      <div className="overflow-x-auto">
+            
+            <table className="w-full text-left min-w-[850px]">
               <thead>
                 <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-gray-500">
                   <th className="py-4 px-3 font-medium">Recurso</th>
                   <th className="py-4 px-3 font-medium">Categoría</th>
+                  <th className="py-4 px-3 font-medium">Archivos</th>
                   <th className="py-4 px-3 font-medium">Estado</th>
                   <th className="py-4 px-3 font-medium">Fecha</th>
                   <th className="py-4 px-3 font-medium">Destacado</th>
@@ -309,96 +544,173 @@ const handleDeleteResource = async (resource) => {
               </thead>
 
               <tbody>
-                {filteredResources.map((resource) => (
-                  <tr
-                    key={resource.id}
-                    className="border-b border-white/5 hover:bg-white/[0.02]"
-                  >
-                    <td className="py-4 px-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
-                          <FiFolder size={17} />
-                        </div>
+                {filteredResources.map((resource) => {
+                  const subcategory = subcategories.find(
+                    (item) => item.id === resource.subcategory_id
+                  );
 
-                        <div>
+                  const fileCount = fileCounts[resource.id] || 0;
+                  const coverSrc = resource.cover_image
+                    ? resource.cover_image.startsWith("http")
+                      ? resource.cover_image
+                      : supabase.storage
+                          .from("resources")
+                          .getPublicUrl(resource.cover_image)
+                          .data.publicUrl
+                    : null;
+                  return (
+                    <tr
+                      key={resource.id}
+                      className="border-b border-white/5 hover:bg-white/[0.02] transition-colors"
+                    >
+                      {/* RECURSO */}
+                      <td className="py-4 px-3">
+                        <div className="flex items-center gap-3 min-w-[220px]">
+                          <div className="relative w-12 h-12 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-blue-500/10 flex items-center justify-center text-blue-400">
+                            <FiFolder size={19} />
+
+                            {coverSrc && (
+                              <img
+                                src={coverSrc}
+                                alt=""
+                                className="absolute inset-0 w-full h-full object-cover"
+                                loading="lazy"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/admin/resources/${resource.id}`)
+                              }
+                              className="text-sm text-white font-medium hover:text-blue-400 transition text-left line-clamp-2"
+                            >
+                              {resource.title}
+                            </button>
+
+                            <p className="text-xs text-gray-500 mt-1">
+                              {resource.software || resource.slug}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* CATEGORÍA Y SUBCATEGORÍA */}
+                      <td className="py-4 px-3">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-sm text-gray-300">
+                            {getCategoryName(resource.category_id)}
+                          </span>
+
+                          {subcategory && (
+                            <span className="text-xs text-gray-500">
+                              {subcategory.name_es || subcategory.name}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* ARCHIVOS */}
+                      <td className="py-4 px-3">
+                        <span className="inline-flex items-center gap-2 text-xs text-gray-300">
+                          <FiFolder size={14} className="text-gray-500" />
+                          {fileCount}
+                          {fileCount === 1 ? " archivo" : " archivos"}
+                        </span>
+                      </td>
+
+                      {/* ESTADO */}
+                      <td className="py-4 px-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs ${
+                            resource.status === "published"
+                              ? "bg-green-500/10 text-green-400"
+                              : "bg-amber-500/10 text-amber-400"
+                          }`}
+                        >
+                          {resource.status === "published"
+                            ? "Publicado"
+                            : "Borrador"}
+                        </span>
+                      </td>
+
+                      {/* FECHA */}
+                      <td className="py-4 px-3 text-xs text-gray-400 whitespace-nowrap">
+                        {new Date(resource.created_at).toLocaleDateString("es-CO")}
+                      </td>
+
+                      {/* DESTACADO */}
+                      <td className="py-4 px-3">
+                        {resource.featured ? (
+                          <span className="text-blue-400 text-xs">Sí</span>
+                        ) : (
+                          <span className="text-gray-500 text-xs">No</span>
+                        )}
+                      </td>
+
+                      {/* ACCIONES */}
+                      <td className="py-4 px-3">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => navigate(`/admin/resources/${resource.id}`)}
-                            className="text-sm text-white font-medium hover:text-blue-400 transition text-left"
+                            onClick={() =>
+                              navigate(`/admin/resources/${resource.id}`)
+                            }
+                            disabled={deletingId === resource.id}
+                            className="p-2 rounded-lg text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition"
+                            title="Editar recurso"
                           >
-                            {resource.title}
+                            <FiEdit2 size={16} />
                           </button>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {resource.software || resource.slug}
-                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(resource)}
+                            disabled={
+                              deletingId === resource.id ||
+                              updatingStatusId === resource.id
+                            }
+                            className={`p-2 rounded-lg transition disabled:opacity-50 ${
+                              resource.status === "published"
+                                ? "text-gray-400 hover:text-amber-400 hover:bg-amber-500/10"
+                                : "text-gray-400 hover:text-green-400 hover:bg-green-500/10"
+                            }`}
+                            title={
+                              resource.status === "published"
+                                ? "Despublicar recurso"
+                                : "Publicar recurso"
+                            }
+                          >
+                            {updatingStatusId === resource.id ? (
+                              <FiRefreshCw size={16} className="animate-spin" />
+                            ) : resource.status === "published" ? (
+                              <FiEyeOff size={16} />
+                            ) : (
+                              <FiGlobe size={16} />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteResource(resource)}
+                            disabled={deletingId === resource.id}
+                            className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition disabled:opacity-50"
+                            title="Eliminar recurso"
+                          >
+                            {deletingId === resource.id ? (
+                              <span className="text-xs">...</span>
+                            ) : (
+                              <FiTrash2 size={16} />
+                            )}
+                          </button>
                         </div>
-                      </div>
-                    </td>
-
-                    <td className="py-4 px-3 text-sm text-gray-300">
-                      {getCategoryName(resource.category_id)}
-                    </td>
-
-                    <td className="py-4 px-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs ${
-                          resource.status === "published"
-                            ? "bg-green-500/10 text-green-400"
-                            : "bg-amber-500/10 text-amber-400"
-                        }`}
-                      >
-                        {resource.status === "published"
-                          ? "Publicado"
-                          : "Borrador"}
-                      </span>
-                    </td>
-
-                    <td className="py-4 px-3 text-xs text-gray-400">
-                      {new Date(resource.created_at).toLocaleDateString(
-                        "es-CO"
-                      )}
-                    </td>
-
-                    <td className="py-4 px-3">
-                      {resource.featured ? (
-                        <span className="text-blue-400 text-xs">
-                          Sí
-                        </span>
-                      ) : (
-                        <span className="text-gray-500 text-xs">
-                          No
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-3">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/admin/resources/${resource.id}`)}
-                          disabled={deletingId === resource.id}
-                          className="p-2 rounded-lg text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition"
-                          title="Editar recurso"
-                        >
-                          <FiEdit2 size={16} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteResource(resource)}
-                          disabled={deletingId === resource.id}
-                          className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition disabled:opacity-50"
-                          title="Eliminar recurso"
-                        >
-                          {deletingId === resource.id ? (
-                            <span className="text-xs">...</span>
-                          ) : (
-                            <FiTrash2 size={16} />
-                          )}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
@@ -406,8 +718,13 @@ const handleDeleteResource = async (resource) => {
               Mostrando {filteredResources.length} de {resources.length} recursos.
             </p>
           </div>
+        ) : (
+          <div>
+            {/* Aquí construiremos la vista de tarjetas */}
+          </div>
         )}
       </div>
-    </div>
+    )}
+  </div>
   );
 }
